@@ -53,7 +53,7 @@ require() {
 # --- Usage "All" window (a7e8c621b) ---
 require packages/shared/src/usageFormat.ts "ALL_USAGE_WINDOW_DAYS" "All-window sentinel in shared usage format"
 require apps/web/src/components/usage/UsagePage.tsx 'label: "All"' "All option in web usage window picker"
-require apps/mobile/src/features/usage/UsageRouteScreen.tsx 'label: msg("All"' "All option in mobile usage window picker"
+require apps/mobile/src/features/usage/UsageRouteScreen.tsx 'usage window covering all history" })' "All option in mobile usage window picker"
 require apps/server/src/usage/UsageService.ts "retentionCutoffMs" "All-window scan-cache retention in UsageService"
 
 # --- Goals (86e27ef70, 579221de3, 07d149458) ---

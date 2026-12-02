@@ -37,7 +37,7 @@ import {
   Plug2Icon,
   ListOrderedIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, select, plural, part } from "gt-react";
 
 import { m } from "~/i18n/messages";
 import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from "react";
@@ -945,8 +945,8 @@ export function PullRequestsPage() {
     if (session === null) {
       toastManager.add({
         type: "error",
-        title: gt("Could not open a thread"),
-        description: gt("Try again from the project, or open a thread first."),
+        title: gt`Could not open a thread`,
+        description: gt`Try again from the project, or open a thread first.`,
       });
       return;
     }
@@ -955,8 +955,8 @@ export function PullRequestsPage() {
     store.setReviewComments(session.draftId, task.reviewComments);
     toastManager.add({
       type: "success",
-      title: gt("Ready to implement"),
-      description: gt("The task is in the composer. Read it over, then send."),
+      title: gt`Ready to implement`,
+      description: gt`The task is in the composer. Read it over, then send.`,
     });
   };
   const implementUpstream = async (entry: EnvironmentPullRequestEntry) => {
@@ -978,7 +978,7 @@ export function PullRequestsPage() {
     // toast that expires halfway through reads as a pick that finished.
     const toastId = toastManager.add({
       type: "loading",
-      title: gt("Cherry-picking #{number}...", { number: entry.number }),
+      title: gt`Cherry-picking #${{ number: entry.number }}...`,
     });
     const opened = await newThread(projectRef).then(
       (result) => result,
@@ -987,8 +987,8 @@ export function PullRequestsPage() {
     if (opened === null) {
       toastManager.update(toastId, {
         type: "error",
-        title: gt("Could not open a thread for the pick"),
-        description: gt("Try again from the project, or open a thread first."),
+        title: gt`Could not open a thread for the pick`,
+        description: gt`Try again from the project, or open a thread first.`,
       });
       return;
     }
@@ -1004,14 +1004,12 @@ export function PullRequestsPage() {
     if (picked._tag === "Failure") {
       toastManager.update(toastId, {
         type: "error",
-        title: gt("Could not cherry-pick #{number}", { number: entry.number }),
+        title: gt`Could not cherry-pick #${{ number: entry.number }}`,
         // The server's own sentence — which base branch went missing, which host publishes no
         // commits to fetch — is the only thing that says what to do about it.
         description: readableFailure(
           squashAtomCommandFailure(picked),
-          gt(
-            "The commits could not be fetched or applied. Open the pull request to see what it touches.",
-          ),
+          gt`The commits could not be fetched or applied. Open the pull request to see what it touches.`,
         ),
       });
       return;
@@ -1022,8 +1020,8 @@ export function PullRequestsPage() {
     if (result.status === "empty" || result.branch === null || result.worktreePath === null) {
       toastManager.update(toastId, {
         type: "success",
-        title: gt("Nothing to pick from #{number}", { number: entry.number }),
-        description: gt("Every commit on it is already in this project."),
+        title: gt`Nothing to pick from #${{ number: entry.number }}`,
+        description: gt`Every commit on it is already in this project.`,
       });
       return;
     }
@@ -1054,13 +1052,8 @@ export function PullRequestsPage() {
       // beats a success message that sends somebody to a composer pointed somewhere else.
       toastManager.update(toastId, {
         type: "warning",
-        title: gt("Picked, but the thread stayed where it was"),
-        description: gt(
-          "The commits are on `{branch}`. Point a thread at it from the branch picker.",
-          {
-            branch: result.branch,
-          },
-        ),
+        title: gt`Picked, but the thread stayed where it was`,
+        description: gt`The commits are on \`${{ branch: result.branch }}\`. Point a thread at it from the branch picker.`,
       });
       return;
     }
@@ -1072,18 +1065,19 @@ export function PullRequestsPage() {
       result.status === "applied"
         ? {
             type: "success",
-            title: gt("Picked onto {branch}", { branch: result.branch }),
-            description: gt(
-              "It applied cleanly. The task is in the composer. Read it over, then send.",
-            ),
+            title: gt`Picked onto ${{ branch: result.branch }}`,
+            description: gt`It applied cleanly. The task is in the composer. Read it over, then send.`,
           }
         : {
             type: "warning",
-            title: gt("Picked onto {branch}, with conflicts", { branch: result.branch }),
-            description: gt(
-              "{count, plural, one {# file conflicts} other {# files conflict}}. The task is in the composer. Read it over, then send.",
+            title: gt`Picked onto ${{ branch: result.branch }}, with conflicts`,
+            description: gt`${plural(
               { count: result.conflictedPathCount },
-            ),
+              {
+                one: part`${{ count: result.conflictedPathCount }} file conflicts`,
+                other: part`${{ count: result.conflictedPathCount }} files conflict`,
+              },
+            )}. The task is in the composer. Read it over, then send.`,
           },
     );
   };
@@ -1124,7 +1118,7 @@ export function PullRequestsPage() {
     const projectRef = scopeProjectRef(target.environmentId, target.projectId);
     const toastId = toastManager.add({
       type: "loading",
-      title: gt("Taking {tag}...", { tag: release.tagName }),
+      title: gt`Taking ${{ tag: release.tagName }}...`,
     });
     const opened = await newThread(projectRef).then(
       (result) => result,
@@ -1133,8 +1127,8 @@ export function PullRequestsPage() {
     if (opened === null) {
       toastManager.update(toastId, {
         type: "error",
-        title: gt("Could not open a thread for the merge"),
-        description: gt("Try again from the project, or open a thread first."),
+        title: gt`Could not open a thread for the merge`,
+        description: gt`Try again from the project, or open a thread first.`,
       });
       return;
     }
@@ -1149,10 +1143,10 @@ export function PullRequestsPage() {
     if (taken._tag === "Failure") {
       toastManager.update(toastId, {
         type: "error",
-        title: gt("Could not take {tag}", { tag: release.tagName }),
+        title: gt`Could not take ${{ tag: release.tagName }}`,
         description: readableFailure(
           squashAtomCommandFailure(taken),
-          gt("The release could not be fetched or merged."),
+          gt`The release could not be fetched or merged.`,
         ),
       });
       return;
@@ -1161,8 +1155,8 @@ export function PullRequestsPage() {
     if (result.status === "up-to-date" || result.branch === null || result.worktreePath === null) {
       toastManager.update(toastId, {
         type: "success",
-        title: gt("Already on {tag}", { tag: result.tagName }),
-        description: gt("This project's history already contains the release."),
+        title: gt`Already on ${{ tag: result.tagName }}`,
+        description: gt`This project's history already contains the release.`,
       });
       return;
     }
@@ -1187,13 +1181,8 @@ export function PullRequestsPage() {
     if (pointed === null) {
       toastManager.update(toastId, {
         type: "warning",
-        title: gt("Merged, but the thread stayed where it was"),
-        description: gt(
-          "The release is on `{branch}`. Point a thread at it from the branch picker.",
-          {
-            branch: result.branch,
-          },
-        ),
+        title: gt`Merged, but the thread stayed where it was`,
+        description: gt`The release is on \`${{ branch: result.branch }}\`. Point a thread at it from the branch picker.`,
       });
       return;
     }
@@ -1205,18 +1194,19 @@ export function PullRequestsPage() {
       result.status === "merged"
         ? {
             type: "success",
-            title: gt("Merged onto {branch}", { branch: result.branch }),
-            description: gt(
-              "It merged cleanly. The task is in the composer. Read it over, then send.",
-            ),
+            title: gt`Merged onto ${{ branch: result.branch }}`,
+            description: gt`It merged cleanly. The task is in the composer. Read it over, then send.`,
           }
         : {
             type: "warning",
-            title: gt("Merged onto {branch}, with conflicts", { branch: result.branch }),
-            description: gt(
-              "{count, plural, one {# file conflicts} other {# files conflict}}. The task is in the composer. Read it over, then send.",
+            title: gt`Merged onto ${{ branch: result.branch }}, with conflicts`,
+            description: gt`${plural(
               { count: result.conflictedPathCount },
-            ),
+              {
+                one: part`${{ count: result.conflictedPathCount }} file conflicts`,
+                other: part`${{ count: result.conflictedPathCount }} files conflict`,
+              },
+            )}. The task is in the composer. Read it over, then send.`,
           },
     );
   };
@@ -1690,8 +1680,8 @@ export function PullRequestsPage() {
   const searchInput = (
     <PullRequestSearchInput
       value={search.q ?? ""}
-      label={gt("Search pull requests")}
-      placeholder={gt("Search pull requests, or label:bug")}
+      label={gt`Search pull requests`}
+      placeholder={gt`Search pull requests, or label:bug`}
       busy={typedQuery.length > 0 && (!querySettled || showingCarried)}
       onChange={(query) => updateListScope({ q: query || undefined })}
       onSubmit={submitQuery}
@@ -1711,7 +1701,7 @@ export function PullRequestsPage() {
       rightPanelAvailable={rightPanelAvailable}
       rightPanelOpen={rightPanelState.isOpen}
       rightPanelShortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
-      rightPanelUnavailableLabel={gt("Select a pull request first")}
+      rightPanelUnavailableLabel={gt`Select a pull request first`}
       onToggleTerminal={() => undefined}
       onToggleRightPanel={toggleRightPanel}
     />
@@ -1735,7 +1725,7 @@ export function PullRequestsPage() {
     </div>
   );
   const listError = listQuery.error
-    ? `${environmentLabels.get(listQuery.error.environmentId) || gt("Environment")}: ${listQuery.error.message}`
+    ? `${environmentLabels.get(listQuery.error.environmentId) || gt`Environment`}: ${listQuery.error.message}`
     : null;
   const carriedToNothing =
     shownCount === 0 &&
@@ -1744,16 +1734,14 @@ export function PullRequestsPage() {
   const listBody = (
     <>
       {!capabilityKnown ? (
-        <PullRequestListGhost rows={7} caption={gt("Loading pull requests…")} />
+        <PullRequestListGhost rows={7} caption={gt`Loading pull requests…`} />
       ) : !pullRequestsSupported ? (
         <PullRequestsUnavailableState
-          title={gt("Pull requests unavailable")}
-          error={gt("Update your {appName} servers to browse pull requests.", {
-            appName: APP_BASE_NAME,
-          })}
+          title={gt`Pull requests unavailable`}
+          error={gt`Update your ${{ appName: APP_BASE_NAME }} servers to browse pull requests.`}
         />
       ) : firstLoad ? (
-        <PullRequestListGhost rows={7} caption={gt("Loading pull requests…")} />
+        <PullRequestListGhost rows={7} caption={gt`Loading pull requests…`} />
       ) : listError && shownCount === 0 ? (
         <PullRequestsUnavailableState
           error={listError}
@@ -1845,7 +1833,7 @@ export function PullRequestsPage() {
                   modelOptionsByInstance={rankingModelOptions}
                   size="xs"
                   triggerClassName="h-6 min-w-0 max-w-none shrink-0 text-xs font-normal"
-                  triggerAriaLabel={gt("Model that ranks upstream pull requests")}
+                  triggerAriaLabel={gt`Model that ranks upstream pull requests`}
                   onInstanceModelChange={(instanceId, model) => {
                     updateRankingSettings({
                       pullRequestRankingModelSelection: createModelSelection(instanceId, model),
@@ -1915,12 +1903,12 @@ export function PullRequestsPage() {
           {/* Named rather than swallowed: ranking is a model call, and the usual reason it does
               not answer is a limit on the model doing the judging — which the reader can only act
               on if they are told. The rows are still shown, in the order they came in. */}
-          <span>{gt("Could not rank these pull requests. {error}", { error: rankingError })}</span>
+          <span>{gt`Could not rank these pull requests. ${{ error: rankingError }}`}</span>
         </div>
       ) : null}
       {listError && shownCount > 0 ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
-          <span>{gt("{error} Showing the last pull requests loaded.", { error: listError })}</span>
+          <span>{gt`${{ error: listError }} Showing the last pull requests loaded.`}</span>
           <Button size="xs" variant="outline" onClick={listQuery.retry}>
             <T>Retry</T>
           </Button>
@@ -1931,7 +1919,7 @@ export function PullRequestsPage() {
           {loadingMore ? (
             <span className="flex items-center gap-2">
               <Spinner aria-hidden size="sm" />
-              {sentCursors === null ? gt("Updating pull requests") : gt("Loading more")}
+              {sentCursors === null ? gt`Updating pull requests` : gt`Loading more`}
             </span>
           ) : canContinue || pageSize < MAX_PAGE_SIZE ? (
             <Button
@@ -1953,7 +1941,7 @@ export function PullRequestsPage() {
   );
   const hostEntries = hosts.length > 0 ? hosts : expectedHosts;
   const hostMenuOptions: ReadonlyArray<PullRequestFilterOption<string>> = [
-    { value: "", label: gt("All", { $context: "all hosts" }), Icon: Plug2Icon },
+    { value: "", label: gt({ context: "all hosts" })`All`, Icon: Plug2Icon },
     ...hostEntries.map((entry) => {
       const summary = hosts.find((host) => host.host === entry.host);
       return {
@@ -1962,12 +1950,12 @@ export function PullRequestsPage() {
         Icon: getSourceControlPresentationForKind(entry.kind).Icon,
         ...(summary === undefined || summary.configured
           ? {}
-          : { unavailable: summary.detail ?? gt("This host could not be read.") }),
+          : { unavailable: summary.detail ?? gt`This host could not be read.` }),
       };
     }),
   ];
   const serverMenuOptions: ReadonlyArray<PullRequestFilterOption<string>> = [
-    { value: "", label: gt("All servers"), Icon: LayersIcon },
+    { value: "", label: gt`All servers`, Icon: LayersIcon },
     ...capableEnvironments.map((environment) => ({
       value: environment.environmentId,
       label: environment.label,
@@ -1976,9 +1964,9 @@ export function PullRequestsPage() {
   ];
   const sortMenu = (
     <PullRequestCompactFilterMenu
-      label={gt("Sort pull requests")}
+      label={gt`Sort pull requests`}
       triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-      triggerLabel={gt("Sort", { $context: "verb, sort a list" })}
+      triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
       outlined
       value={sort}
       options={resolveFilterOptions(SORT_OPTIONS, resolve)}
@@ -2136,21 +2124,34 @@ export function PullRequestsPage() {
     ).changeRequest;
     void writeTextToClipboard(url, {
       target: `${terminology.singular} link`,
-      unavailableMessage: msg(
-        "Clipboard API is unavailable while copying {term, select, mr {merge request} cr {change request} other {pull request}} link.",
+      unavailableMessage: msg`Clipboard API is unavailable while copying ${select(
         { term: changeRequestTermKind(terminology) },
-      ),
-      failureMessage: msg(
-        "Failed to copy {term, select, mr {merge request} cr {change request} other {pull request}} link to the clipboard.",
+        {
+          mr: "merge request",
+          cr: "change request",
+          other: "pull request",
+        },
+      )} link.`,
+      failureMessage: msg`Failed to copy ${select(
         { term: changeRequestTermKind(terminology) },
-      ),
+        {
+          mr: "merge request",
+          cr: "change request",
+          other: "pull request",
+        },
+      )} link to the clipboard.`,
     }).then(undefined, (error) => {
       toastManager.add({
         type: "error",
         title: m(
-          msg("Failed to copy {term, select, mr {MR} cr {change request} other {PR}} link", {
-            term: changeRequestTermKind(terminology),
-          }),
+          msg`Failed to copy ${select(
+            { term: changeRequestTermKind(terminology) },
+            {
+              mr: "MR",
+              cr: "change request",
+              other: "PR",
+            },
+          )} link`,
         ),
         description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
       });

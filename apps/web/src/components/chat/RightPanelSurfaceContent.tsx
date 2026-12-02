@@ -132,10 +132,8 @@ export function RightPanelSurfaceContent(props: {
       if (!pullRequest.supported) {
         return (
           <PullRequestsUnavailableState
-            title={gt("Pull requests unavailable")}
-            error={gt("Update this environment's {appName} server to browse pull requests.", {
-              appName: APP_DISPLAY_NAME,
-            })}
+            title={gt`Pull requests unavailable`}
+            error={gt`Update this environment's ${{ appName: APP_DISPLAY_NAME }} server to browse pull requests.`}
           />
         );
       }
@@ -192,10 +190,8 @@ export function RightPanelSurfaceContent(props: {
       if (!props.issuesSupported) {
         return (
           <PullRequestsUnavailableState
-            title={gt("Issues unavailable")}
-            error={gt("Update this environment's {appName} server to browse issues.", {
-              appName: APP_DISPLAY_NAME,
-            })}
+            title={gt`Issues unavailable`}
+            error={gt`Update this environment's ${{ appName: APP_DISPLAY_NAME }} server to browse issues.`}
           />
         );
       }

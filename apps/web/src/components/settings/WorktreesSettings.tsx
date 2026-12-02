@@ -32,14 +32,12 @@ function StartFromRemoteRow() {
       serverScoped
       settingKeys={["newWorktreesStartFromOrigin"]}
       {...searchableSetting("start-from-origin")}
-      description={gt(
-        "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
-      )}
+      description={gt`Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.`}
       resetAction={
         settings.newWorktreesStartFromOrigin !==
         DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin ? (
           <SettingResetButton
-            ariaLabel={gt("Reset new worktrees start from remote to default")}
+            ariaLabel={gt`Reset new worktrees start from remote to default`}
             onClick={() =>
               updateSettings({
                 newWorktreesStartFromOrigin: DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin,
@@ -55,7 +53,7 @@ function StartFromRemoteRow() {
           onCheckedChange={(checked) =>
             updateSettings({ newWorktreesStartFromOrigin: Boolean(checked) })
           }
-          aria-label={gt("Start new worktrees from remote by default")}
+          aria-label={gt`Start new worktrees from remote by default`}
         />
       }
     />
@@ -73,11 +71,11 @@ function WorktreeBranchPrefixRow() {
       serverScoped
       settingKeys={["worktreeBranchPrefix"]}
       {...searchableSetting("worktree-branch-prefix")}
-      description={gt("Prefix for generated worktree branch names. Leave blank for no prefix.")}
+      description={gt`Prefix for generated worktree branch names. Leave blank for no prefix.`}
       resetAction={
         settings.worktreeBranchPrefix !== DEFAULT_UNIFIED_SETTINGS.worktreeBranchPrefix ? (
           <SettingResetButton
-            ariaLabel={gt("Reset worktree branch prefix to default")}
+            ariaLabel={gt`Reset worktree branch prefix to default`}
             onClick={() =>
               updateSettings({
                 worktreeBranchPrefix: DEFAULT_UNIFIED_SETTINGS.worktreeBranchPrefix,
@@ -91,9 +89,9 @@ function WorktreeBranchPrefixRow() {
           size="sm"
           className="w-full sm:w-44"
           value={mixedWorktreeBranchPrefix ? "" : settings.worktreeBranchPrefix}
-          placeholder={mixedWorktreeBranchPrefix ? gt("Mixed") : gt("No prefix")}
+          placeholder={mixedWorktreeBranchPrefix ? gt`Mixed` : gt`No prefix`}
           spellCheck={false}
-          aria-label={gt("Worktree branch prefix")}
+          aria-label={gt`Worktree branch prefix`}
           onCommit={(value) => {
             const worktreeBranchPrefix = /[a-z0-9]/i.test(value)
               ? sanitizeBranchFragment(value)
@@ -118,7 +116,7 @@ export function WorktreesSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection
         id="worktree-creation"
-        title={gt("Creation", { $context: "settings section about creating worktrees" })}
+        title={gt({ context: "settings section about creating worktrees" })`Creation`}
       >
         {!isProjectScope && <WorktreesDirectoryRow />}
         <StartFromRemoteRow />
@@ -126,7 +124,7 @@ export function WorktreesSettingsPanel() {
           <WorktreeSubmodulesRow />
         </AdvancedSettings>
       </SettingsSection>
-      <SettingsSection id="worktree-branches" title={gt("Branches")}>
+      <SettingsSection id="worktree-branches" title={gt`Branches`}>
         {/* A server setting with no per-project override. */}
         {!isProjectScope && <WorktreeBranchPrefixRow />}
         <BranchNamingSettings />

@@ -472,7 +472,7 @@ function terminalContextMenuItems(options: {
       disabled: !hasSelection,
     })),
     { id: "paste", label: m(msg("Paste")), ...(options.readOnly ? { disabled: true } : {}) },
-    { id: "select-all", label: m(msg("Select all", { $context: "select all terminal text" })) },
+    { id: "select-all", label: m(msg({ context: "select all terminal text" })`Select all`) },
     { id: "scroll-to-bottom", label: m(msg("Jump to latest")) },
   ];
 }
@@ -1334,9 +1334,7 @@ function TerminalSessionViewport({
         if (cancelled) return;
         const message =
           thrownErrorMessage(error, m) ?? m(msg("Unable to initialize libghostty-vt"));
-        mount.textContent = m(
-          msg("{message}. Close and reopen the terminal to retry.", { message }),
-        );
+        mount.textContent = m(msg`${{ message }}. Close and reopen the terminal to retry.`);
       });
 
     return () => {
@@ -1511,7 +1509,7 @@ function TerminalSplitPanes({
                 threadRef={threadRef}
                 threadId={threadId}
                 terminalId={terminalId}
-                terminalLabel={terminalLabelById.get(terminalId) ?? gt("Terminal")}
+                terminalLabel={terminalLabelById.get(terminalId) ?? gt`Terminal`}
                 cwd={terminalLaunchLocation.cwd}
                 {...(terminalLaunchLocation.worktreePath !== undefined
                   ? { worktreePath: terminalLaunchLocation.worktreePath }
@@ -1560,10 +1558,10 @@ function TerminalSidebarGroup({
   const terminalCount = terminalGroup.terminalIds.length;
   const isSplitGroup = terminalCount > 1;
   const groupLabel = !isSplitGroup
-    ? gt("Single", { $context: "terminal group with one terminal" })
+    ? gt({ context: "terminal group with one terminal" })`Single`
     : terminalGroup.splitDirection === "vertical"
-      ? gt("Stacked", { $context: "terminals split vertically" })
-      : gt("Side by side", { $context: "terminals split horizontally" });
+      ? gt({ context: "terminals split vertically" })`Stacked`
+      : gt({ context: "terminals split horizontally" })`Side by side`;
   const GroupIcon = !isSplitGroup
     ? Square
     : terminalGroup.splitDirection === "vertical"
@@ -1591,14 +1589,11 @@ function TerminalSidebarGroup({
       <div className="flex flex-col gap-0.5">
         {terminalGroup.terminalIds.map((terminalId) => {
           const isActive = terminalId === activeTerminalId;
-          const terminalLabel = terminalLabelById.get(terminalId) ?? gt("Terminal");
+          const terminalLabel = terminalLabelById.get(terminalId) ?? gt`Terminal`;
           const closeTerminalLabel =
             isActive && closeShortcutLabel
-              ? gt("Close {terminal} ({shortcut})", {
-                  terminal: terminalLabel,
-                  shortcut: closeShortcutLabel,
-                })
-              : gt("Close {terminal}", { terminal: terminalLabel });
+              ? gt`Close ${{ terminal: terminalLabel }} (${{ shortcut: closeShortcutLabel }})`
+              : gt`Close ${{ terminal: terminalLabel }}`;
           return (
             <div
               key={terminalId}
@@ -1670,7 +1665,7 @@ export default function ThreadTerminalDrawer({
   const gt = useGT();
   const messages = useMessages();
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
-  const terminalArea = workspaceAreaProps("terminal", 5, gt("Terminal"));
+  const terminalArea = workspaceAreaProps("terminal", 5, gt`Terminal`);
   const isPanel = mode === "panel";
   const [advancedTypography] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
@@ -1826,21 +1821,21 @@ export default function ThreadTerminalDrawer({
       ...(runtimeEnv ? { runtimeEnv } : {}),
     };
   const splitTerminalActionLabel = hasReachedSplitLimit
-    ? gt("Split Terminal Horizontally (max {max} per group)", { max: MAX_TERMINALS_PER_GROUP })
+    ? gt`Split Terminal Horizontally (max ${{ max: MAX_TERMINALS_PER_GROUP }} per group)`
     : splitShortcutLabel
-      ? gt("Split Terminal Horizontally ({shortcut})", { shortcut: splitShortcutLabel })
-      : gt("Split Terminal Horizontally");
+      ? gt`Split Terminal Horizontally (${{ shortcut: splitShortcutLabel }})`
+      : gt`Split Terminal Horizontally`;
   const splitTerminalVerticalActionLabel = hasReachedSplitLimit
-    ? gt("Split Terminal Vertically (max {max} per group)", { max: MAX_TERMINALS_PER_GROUP })
+    ? gt`Split Terminal Vertically (max ${{ max: MAX_TERMINALS_PER_GROUP }} per group)`
     : splitVerticalShortcutLabel
-      ? gt("Split Terminal Vertically ({shortcut})", { shortcut: splitVerticalShortcutLabel })
-      : gt("Split Terminal Vertically");
+      ? gt`Split Terminal Vertically (${{ shortcut: splitVerticalShortcutLabel }})`
+      : gt`Split Terminal Vertically`;
   const newTerminalActionLabel = newShortcutLabel
-    ? gt("New Terminal ({shortcut})", { shortcut: newShortcutLabel })
-    : gt("New Terminal");
+    ? gt`New Terminal (${{ shortcut: newShortcutLabel }})`
+    : gt`New Terminal`;
   const closeTerminalActionLabel = closeShortcutLabel
-    ? gt("Close Terminal ({shortcut})", { shortcut: closeShortcutLabel })
-    : gt("Close Terminal");
+    ? gt`Close Terminal (${{ shortcut: closeShortcutLabel }})`
+    : gt`Close Terminal`;
   const onSplitTerminalAction = () => {
     if (!canOperateTerminal || hasReachedSplitLimit) return;
     onSplitTerminal();

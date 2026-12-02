@@ -61,7 +61,7 @@ function ThreadErrorCopyButton({ clipboardText }: { clipboardText: string }) {
     timeout: COPY_FEEDBACK_TIMEOUT_MS,
     onError: (copyError) => showThreadErrorCopyFailure(buttonRef.current, copyError),
   });
-  const copyLabel = isCopied ? gt("Copied error") : gt("Copy error");
+  const copyLabel = isCopied ? gt`Copied error` : gt`Copy error`;
 
   return (
     <Tooltip>
@@ -186,9 +186,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
               </p>
               {workspaceLimit ? (
                 <p>
-                  {gt(
-                    "You've reached your workspace's limit for using your ChatGPT plan in other apps. Copy a request to ask your workspace admin for increased usage limits.",
-                  )}
+                  {gt`You've reached your workspace's limit for using your ChatGPT plan in other apps. Copy a request to ask your workspace admin for increased usage limits.`}
                 </p>
               ) : null}
             </div>
@@ -209,7 +207,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={gt("Dismiss error")}
+              aria-label={gt`Dismiss error`}
               onClick={onDismiss}
             >
               <XIcon />

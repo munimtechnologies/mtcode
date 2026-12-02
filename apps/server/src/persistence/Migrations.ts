@@ -183,6 +183,8 @@ import Migration0130 from "./Migrations/121_AgentFeedbackErrorCode.ts";
 import Migration0131 from "./Migrations/122_WorkflowOpenedRunReceipts.ts";
 import Migration0132 from "./Migrations/123_WorkflowRunTagIndex.ts";
 import Migration0133 from "./Migrations/124_PullRequestThreadIndex.ts";
+// Upstream 125; registered as the next free fork id.
+import Migration0134 from "./Migrations/125_WorkflowRunReferenceLookup.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -344,6 +346,8 @@ const migrationEntries = [
   [131, "WorkflowOpenedRunReceipts", Migration0131],
   [132, "WorkflowRunTagIndex", Migration0132],
   [133, "PullRequestThreadIndex", Migration0133],
+  // Upstream 125 (workflow run reference lookup).
+  [134, "WorkflowRunReferenceLookup", Migration0134],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
