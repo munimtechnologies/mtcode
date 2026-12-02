@@ -33,6 +33,7 @@ export * from "./managedPolicy.ts";
 export * from "./computerHistory.ts";
 export * from "./computers.ts";
 export * from "./computerView.ts";
+export * from "./agentTools.ts";
 export * from "./git.ts";
 export * from "./vcs.ts";
 export * from "./sourceControl.ts";

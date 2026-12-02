@@ -121,6 +121,9 @@ export class WorkspaceEntries extends Context.Service<
 /** Ignored files offered for copying; more than this is a build folder, not config. */
 const IGNORED_FILES_LIMIT = 200;
 
+/** Binary folder metadata the OS writes everywhere; it cannot be read as text to copy. */
+const OS_METADATA_FILE_NAME = /^(?:\.DS_Store|\._.+|Thumbs\.db|desktop\.ini)$/i;
+
 /** Paths sent to one `git check-ignore` call when labelling a folder's children. */
 const IGNORE_CHECK_CHUNK_SIZE = 1000;
 
@@ -276,9 +279,11 @@ export const make = Effect.gen(function* () {
       const entries: Array<{ readonly name: string; readonly fullPath: string }> = [];
       const symlinkCandidates: Array<{ readonly name: string; readonly fullPath: string }> = [];
       for (const dirent of dirents) {
+        // Project workspace roots are trimmed on decode, so a trailing-space folder would add a different path.
         if (
           !dirent.name.toLowerCase().startsWith(lowerPrefix) ||
-          (!showHidden && dirent.name.startsWith("."))
+          (!showHidden && dirent.name.startsWith(".")) ||
+          dirent.name.trimEnd() !== dirent.name
         ) {
           continue;
         }
@@ -347,7 +352,11 @@ export const make = Effect.gen(function* () {
     query: string,
     indexed: ReadonlyArray<ProjectEntry>,
   ) {
-    const relativePath = query.trim().replaceAll("\\", "/");
+    // Like the index query, `./src/a.ts` names `src/a.ts`.
+    const relativePath = query
+      .trim()
+      .replaceAll("\\", "/")
+      .replace(/^(?:\.\/)+/, "");
     if (
       !relativePath.includes("/") ||
       relativePath.endsWith("/") ||
@@ -632,7 +641,11 @@ export const make = Effect.gen(function* () {
     const paths = result.stdout
       .split("\0")
       .filter(
-        (entry) => entry.length > 0 && !entry.endsWith("/") && entry.toLowerCase().includes(query),
+        (entry) =>
+          entry.length > 0 &&
+          !entry.endsWith("/") &&
+          !OS_METADATA_FILE_NAME.test(path.basename(entry)) &&
+          entry.toLowerCase().includes(query),
       )
       .toSorted();
     const files = yield* Effect.promise(() =>

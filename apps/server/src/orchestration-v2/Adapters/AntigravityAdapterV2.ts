@@ -44,6 +44,7 @@ import {
   antigravityApprovalOptions,
   antigravitySwarmAddChildSessionId,
   antigravitySwarmAddModel,
+  antigravityToolMayChangeOutlivingSubagents,
   antigravityToolOutlivesPrompt,
   antigravityCommandOutlivesPrompt,
   antigravitySubagentOutput,
@@ -75,6 +76,7 @@ const AntigravityProviderCapabilitiesV2 = {
   tools: {
     ...AcpProviderCapabilitiesV2.tools,
     supportsMcpTools: true,
+    supportsBackgroundWait: true,
   },
   subagents: {
     ...AcpProviderCapabilitiesV2.subagents,
@@ -320,14 +322,16 @@ export function makeAntigravityAcpAdapterFlavor(
     ...(profileDirectory === undefined
       ? {}
       : {
-          watchPromptOutcome: (sessionId: string) =>
-            watchAntigravityPromptOutcome(profileDirectory, sessionId),
-          subagentsOutlivingPrompt: ({ sessionId, nativeTaskIds }) =>
+          watchPromptOutcome: (sessionId, turnStart) =>
+            watchAntigravityPromptOutcome(profileDirectory, sessionId, turnStart),
+          subagentsOutlivingPrompt: ({ sessionId, nativeTaskIds, childSessionIds }) =>
             readAntigravityChildrenAtWork({
               profileDirectory,
               rootSessionId: sessionId,
               toolCallIds: nativeTaskIds,
+              ...(childSessionIds === undefined ? {} : { childSessionIds }),
             }),
+          toolMayChangeOutlivingSubagents: antigravityToolMayChangeOutlivingSubagents,
           readSubagentTranscript: ({
             sessionId,
             nativeTaskId,

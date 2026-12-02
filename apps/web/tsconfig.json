@@ -38,6 +38,7 @@
     "e2e",
     "scripts/verify-built-boot.ts",
     "scripts/warm-dep-cache.ts",
+    "../../scripts/lib/cli-test-files.ts",
     "../../scripts/lib/public-config.ts",
     "../../scripts/lib/connect-public-providers.ts",
     "../../scripts/lib/tagged-source-version.ts",

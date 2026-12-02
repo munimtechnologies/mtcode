@@ -24,8 +24,11 @@
 import * as NodeCrypto from "node:crypto";
 
 import {
-  type ProviderInstanceConfig,
+  defaultInstanceIdForDriver,
+  providerInstanceConfigEnabledFlag,
   ProviderInstanceId,
+  resolveProviderInstanceEnabled,
+  type UsageAccessRequest,
   USAGE_CONTRACT_VERSION,
   type ServerSettings as ServerSettingsValue,
   type UsageProviderKind,
@@ -60,12 +63,14 @@ import { BUILT_IN_USAGE_DRIVERS, type BuiltInUsageReadersEnv } from "../provider
 import { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import type { ProviderDriver } from "@t3tools/provider-core/server/driver";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
+import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import type {
   ProviderUsageInstance,
   TranscriptUsageFormat,
   UsageRecord,
 } from "@t3tools/provider-core/server/usage";
-import { hasEnabledCursorInstance } from "./cursorAppData.ts";
+import { hasCursorInstanceAllowingUsage } from "./cursorAppData.ts";
+import { grokUsageFormat } from "./grokTranscriptUsage.ts";
 import {
   canonicalModelFilter,
   resolveModelAliases,
@@ -180,6 +185,7 @@ const providerRateModels = new Map(
 const transcriptFormats = new Map(
   transcriptReaders.map(({ reader }) => [reader.provider, reader.format] as const),
 );
+transcriptFormats.set("grok", grokUsageFormat);
 
 interface TranscriptSource {
   readonly provider: UsageProviderKind;
@@ -439,33 +445,70 @@ export const make = Effect.gen(function* () {
     ),
   );
 
+  // Only enabled instances, and only those the user allowed; the rest are never read.
   const usageInstances = Effect.fn("UsageService.usageInstances")(function* <Config>(
     driver: ProviderDriver<Config, unknown, unknown>,
     settings: ServerSettingsValue,
+    access: "allowed" | "unasked" = "allowed",
   ) {
-    const entries: Array<
-      readonly [ProviderInstanceId, Pick<ProviderInstanceConfig, "config" | "environment">, boolean]
-    > = Object.entries(settings.providerInstances)
-      .filter(([, instance]) => instance.driver === driver.driverKind)
-      .map(([id, instance]) => [ProviderInstanceId.make(id), instance, true] as const);
-    // History in the driver's default home stays counted after every instance moves elsewhere; readers dedupe shared directories.
-    entries.push([ProviderInstanceId.make(driver.driverKind), {}, false]);
+    const entries = Object.entries(settings.providerInstances).filter(
+      ([, instance]) => instance.driver === driver.driverKind,
+    );
+    const defaultId = defaultInstanceIdForDriver(driver.driverKind);
+    if (
+      driver.metadata.hasDefaultInstance !== false &&
+      !Object.hasOwn(settings.providerInstances, defaultId)
+    ) {
+      entries.push([defaultId, { driver: driver.driverKind }]);
+    }
     const decodeConfig = Schema.decodeUnknownOption(driver.configSchema);
     return yield* Effect.forEach(
-      entries,
-      Effect.fnUntraced(function* ([instanceId, instance, configured]) {
+      entries.filter(
+        ([, instance]) =>
+          resolveProviderInstanceEnabled(instance) &&
+          (access === "allowed"
+            ? instance.usageAccess === "allowed"
+            : instance.usageAccess === undefined),
+      ),
+      Effect.fnUntraced(function* ([id, instance]) {
         const instanceConfig: ProviderUsageInstance<Config> = {
-          instanceId,
+          instanceId: ProviderInstanceId.make(id),
           config: Option.getOrUndefined(decodeConfig(instance.config ?? {})),
           environment: yield* mergeProviderInstanceEnvironment(
             instance.environment,
             hostEnvironment,
           ),
-          configured,
+          configured: Object.hasOwn(settings.providerInstances, id),
         };
         return instanceConfig;
       }),
     );
+  });
+
+  // Enabled instances nobody has answered for yet. Finding a transcript folder only resolves paths.
+  const accessRequests = Effect.fn("UsageService.accessRequests")(function* (
+    settings: ServerSettingsValue,
+  ) {
+    const requests: Array<UsageAccessRequest> = [];
+    for (const driver of BUILT_IN_USAGE_DRIVERS) {
+      const reader = driver.usage;
+      if (reader === undefined) continue;
+      for (const instance of yield* usageInstances(driver, settings, "unasked")) {
+        const paths =
+          reader.kind === "transcripts"
+            ? (yield* reader.directories(instance, { awaitRefresh: false })).flatMap((entry) =>
+                entry.refreshing ? [] : [entry.dir],
+              )
+            : [];
+        requests.push({
+          instanceId: instance.instanceId,
+          driver: driver.driverKind,
+          provider: reader.provider,
+          paths,
+        });
+      }
+    }
+    return requests;
   });
 
   const resolveTranscriptDirs = Effect.fn("UsageService.resolveTranscriptDirs")(function* (
@@ -476,13 +519,49 @@ export const make = Effect.gen(function* () {
     const dirs: Array<TranscriptSource> = [];
     const pending: Array<ScannedDir> = [];
     const seen = new Set<string>();
-    for (const { driver, reader } of transcriptReaders) {
-      const { provider, format } = reader;
-      const directories = yield* Effect.forEach(
-        yield* usageInstances(driver, settings),
-        (instance) => reader.directories(instance, { awaitRefresh }),
-      );
-      for (const { dir: directory, fileName, refreshing } of directories.flat()) {
+    const sources = yield* Effect.forEach(transcriptReaders, ({ driver, reader }) =>
+      Effect.gen(function* () {
+        const directories = yield* Effect.forEach(
+          yield* usageInstances(driver, settings),
+          (instance) => reader.directories(instance, { awaitRefresh }),
+        );
+        return {
+          provider: reader.provider,
+          format: reader.format,
+          directories: directories.flat(),
+        };
+      }),
+    );
+    // The retired ACP driver still has transcripts on disk. Honor existing usage grants.
+    const grokDirectories = yield* Effect.forEach(
+      Object.values(settings.providerInstances).filter(
+        (instance) =>
+          instance.driver === "grok" &&
+          instance.usageAccess === "allowed" &&
+          instance.enabled !== false &&
+          providerInstanceConfigEnabledFlag(instance.config) !== false &&
+          (instance.enabled === true ||
+            providerInstanceConfigEnabledFlag(instance.config) === true),
+      ),
+      (instance) =>
+        Effect.gen(function* () {
+          const environment = yield* mergeProviderInstanceEnvironment(
+            instance.environment?.filter(({ name }) => name.toUpperCase() === "GROK_HOME"),
+            hostEnvironment,
+          );
+          const home = yield* HostProcess.HomeDirectory;
+          return {
+            dir: path.resolve(
+              expandHomePath(readGrokHomeOverride(environment) ?? path.join(home, ".grok"), home),
+              "sessions",
+            ),
+            fileName: "updates.jsonl",
+          };
+        }),
+    );
+    sources.push({ provider: "grok", format: grokUsageFormat, directories: grokDirectories });
+    for (const { provider, format, directories } of sources) {
+      for (const { dir: directory, fileName, refreshing } of directories) {
         if (refreshing) {
           const key = `${provider}\0${directory}`;
           if (seen.has(key)) continue;
@@ -1247,8 +1326,8 @@ export const make = Effect.gen(function* () {
     //
     // The export lives in Cursor's own application-support directory, which
     // macOS guards behind an "access data from other apps" prompt. Someone who
-    // switched the Cursor driver off is not asking for that.
-    const cursorEnabled = hasEnabledCursorInstance(deriveProviderInstanceConfigMap(settings));
+    // switched the Cursor driver off, or has not allowed its usage access, is not asking for that.
+    const cursorEnabled = hasCursorInstanceAllowingUsage(deriveProviderInstanceConfigMap(settings));
     // A cached account answer (even one whose refresh failed) or a refresh
     // still running already covers Cursor; the export would double-count it
     // or slow the fast first answer. The awaited refresh decides the fallback.
@@ -1272,7 +1351,10 @@ export const make = Effect.gen(function* () {
           }
         }
       }
-      sources.push(toCursorUsageSource(cursorExport, cursorSessionIds.size));
+      // Cursor desktop not signed in here means there is nothing to fall back on, not a failure.
+      if (cursorExport.status !== "missing") {
+        sources.push(toCursorUsageSource(cursorExport, cursorSessionIds.size));
+      }
     }
 
     yield* settingsService
@@ -1311,6 +1393,7 @@ export const make = Effect.gen(function* () {
       pricing: summaryPricing,
       scanDurationMs: Math.max(0, finishedAtMs - startedAtMs),
       ...(input.modelFilter === undefined ? {} : { modelFilter: input.modelFilter }),
+      accessRequests: yield* accessRequests(settings).pipe(Effect.provideContext(readerContext)),
     } satisfies UsageSummary;
     return { summary, fromMemory };
   });

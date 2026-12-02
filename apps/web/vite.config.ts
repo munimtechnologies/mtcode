@@ -13,6 +13,7 @@ import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
 import { DEV_PROXIED_PATH_PREFIXES } from "@t3tools/shared/devProxy";
 
+import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { serializeConnectProviders } from "../../scripts/lib/connect-public-providers";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
@@ -107,6 +108,12 @@ const e2eTestProject = {
     testTimeout: 120_000,
   },
 } satisfies TestProjectInlineConfiguration;
+
+// Starting the browser project costs several seconds; skip whichever project
+// a run of named test files does not need.
+const namedTestFiles = await cliTestFiles();
+const namesBrowserTest = namedTestFiles?.some((file) => /\.browser\.test\.tsx?$/.test(file));
+const namesUnitTest = namedTestFiles?.some((file) => !/\.browser\.test\.tsx?$/.test(file));
 
 // Hash checkout paths to ports 20000-23999; Vitest's fixed port collides under inherited strictPort.
 // Stay below ephemeral ranges: Windows reserves Hyper-V/WSL blocks there and EACCES is not skipped.
@@ -297,7 +304,7 @@ const configuredAllowedHosts = (process.env.T3CODE_DEV_ALLOWED_HOSTS ?? "")
   .filter((entry) => entry.length > 0);
 const allowedHosts = [".ts.net", ...configuredAllowedHosts];
 
-export default defineConfig(({ command }) => {
+export default defineConfig(({ command, mode }) => {
   // `vp dev` and `--built` dev pair this client with a server run from source, which reports the
   // manifest version. Only a production build is paired with a packed server.
   const configuredAppVersion =
@@ -395,7 +402,8 @@ export default defineConfig(({ command }) => {
         clientFiles: ["./src/main.tsx"],
       },
       watch: { exclude: rolldownWatchExclude },
-      ...(devProxyTarget
+      // Tests render against an in-process fake environment; a session's T3CODE_PORT would route them to a live server.
+      ...(devProxyTarget && mode !== "test"
         ? {
             // The backend owns CORS for `/api` (another T3 client pairing this
             // server cross-origin, as app.t3.codes does). Vite's own CORS
@@ -453,9 +461,9 @@ export default defineConfig(({ command }) => {
     worker: { format: "es" },
     test: {
       projects: [
-        defineProject(unitTestProject),
-        defineProject(browserTestProject),
-        defineProject(e2eTestProject),
+        ...(namesUnitTest === false ? [] : [defineProject(unitTestProject)]),
+        ...(namesBrowserTest === false ? [] : [defineProject(browserTestProject)]),
+        ...(namesUnitTest === false ? [] : [defineProject(e2eTestProject)]),
       ],
     },
   };

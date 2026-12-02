@@ -142,6 +142,9 @@ const LOGIN_SHELL_ENV_NAMES = [
   "__MISE_DIFF",
   "JAVA_HOME",
   "PNPM_HOME",
+  "AZURE_CONFIG_DIR",
+  "GH_CONFIG_DIR",
+  "GLAB_CONFIG_DIR",
 ] as const;
 const WINDOWS_PROFILE_ENV_NAMES = [
   "PATH",
@@ -308,18 +311,20 @@ const captureWindowsEnvironmentCommand = (
       : []),
   ].join("; ");
 
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
 const extractMarkedSection = (output: string, name: string): string | null => {
   const start = output.indexOf(startMarker(name));
   if (start === -1) return null;
 
   const valueStart = start + startMarker(name).length;
-  const end = output.indexOf(endMarker(name), valueStart);
-  if (end === -1) return null;
+  // The end marker is only a framing line; the same text may appear inside the value.
+  const endLine = new RegExp(`\\r?\\n${escapeRegExp(endMarker(name))}(?=\\r?\\n|$)`, "g");
+  endLine.lastIndex = valueStart;
+  const endMatch = endLine.exec(output);
+  if (endMatch === null) return null;
 
-  return output
-    .slice(valueStart, end)
-    .replace(/^\r?\n/, "")
-    .replace(/\r?\n$/, "");
+  return output.slice(valueStart, endMatch.index).replace(/^\r?\n/, "");
 };
 
 const extractFullEnvironment = (output: string): EnvironmentPatch => {
@@ -698,6 +703,10 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
       "NODE_EXTRA_CA_CERTS",
       "JAVA_HOME",
       "PNPM_HOME",
+      // Source-control CLIs read their login and defaults from these.
+      "AZURE_CONFIG_DIR",
+      "GH_CONFIG_DIR",
+      "GLAB_CONFIG_DIR",
       "T3CODE_TELEMETRY_ENABLED",
       "DO_NOT_TRACK",
       "T3CODE_FEATURE_FLAGS",

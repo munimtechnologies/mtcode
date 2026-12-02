@@ -319,7 +319,9 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
               ? `Queued a restart of the ${resolveAppDisplayName()} service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
               : status.otherBaseDir !== undefined
                 ? `The ${resolveAppDisplayName()} service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
-                : `${resolveAppDisplayName()} service is not installed.`,
+                : status.installed
+                  ? `A ${resolveAppDisplayName()} service definition was found, but its T3 home could not be determined, so it was not restarted. Check ${status.unitPath}.`
+                  : `${resolveAppDisplayName()} service is not installed.`,
         );
       }),
     ),

@@ -76,6 +76,8 @@ const clientSettings: ClientSettings = {
   threadDetailsItems: {},
   soundNotificationsEnabled: true,
   tabsEnabled: true,
+  threadDetailsOrder: [],
+  sidebarRowLayout: {},
   sidebarWorkingShelfEnabled: false,
   loadBalancingEnabled: false,
   loadBalancingWeights: { "environment-1": 75, "environment-2": 0 },

@@ -208,6 +208,7 @@ export interface ProjectThreadAwarenessV2Input {
     OrchestrationV2ThreadShell,
     | "activeRunId"
     | "activityRunStatus"
+    | "delegatedFrom"
     | "id"
     | "latestRunId"
     | "latestUserMessageAt"
@@ -237,6 +238,10 @@ export function projectThreadAwarenessV2(
     return null;
   }
   if (phase === "completed" && thread.latestRunStopRequested === true) return null;
+  // Like a local subagent's, a linked environment's task outcome reaches the user through its parent.
+  if (thread.delegatedFrom != null && (phase === "completed" || phase === "failed")) {
+    return null;
+  }
   // Resolve the phase first so live or waiting work stays visible after settlement.
   const runStatus = thread.activityRunStatus ?? thread.status;
   if (

@@ -161,7 +161,7 @@ it.effect("parks automatic pull until activation without delaying command readin
           ),
       }),
       Layer.mock(GitVcsDriver.GitVcsDriver)({
-        statusDetails: (root) =>
+        statusDetailsRemote: (root) =>
           Deferred.succeed(statusCalled, root).pipe(
             Effect.andThen(Effect.never),
             Effect.onInterrupt(() => Deferred.succeed(statusInterrupted, undefined)),

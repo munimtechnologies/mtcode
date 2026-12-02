@@ -177,6 +177,12 @@ import Migration0126 from "./Migrations/117_WorkflowMailSender.ts";
 // Upstream 118-119; registered as the next free fork ids.
 import Migration0127 from "./Migrations/118_WorkflowPools.ts";
 import Migration0128 from "./Migrations/119_WorkflowRunSubject.ts";
+// Upstream 120-124; registered as the next free fork ids.
+import Migration0129 from "./Migrations/120_PeerLinkReachabilityErrors.ts";
+import Migration0130 from "./Migrations/121_AgentFeedbackErrorCode.ts";
+import Migration0131 from "./Migrations/122_WorkflowOpenedRunReceipts.ts";
+import Migration0132 from "./Migrations/123_WorkflowRunTagIndex.ts";
+import Migration0133 from "./Migrations/124_PullRequestThreadIndex.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -332,6 +338,12 @@ const migrationEntries = [
   // Upstream 118-119 (workflow pools, workflow run subject).
   [127, "WorkflowPools", Migration0127],
   [128, "WorkflowRunSubject", Migration0128],
+  // Upstream 120-124 (peer link errors, agent feedback code, workflow receipts/tags, PR thread index).
+  [129, "PeerLinkReachabilityErrors", Migration0129],
+  [130, "AgentFeedbackErrorCode", Migration0130],
+  [131, "WorkflowOpenedRunReceipts", Migration0131],
+  [132, "WorkflowRunTagIndex", Migration0132],
+  [133, "PullRequestThreadIndex", Migration0133],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

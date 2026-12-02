@@ -25,7 +25,10 @@ import type {
 import { TrimmedNonEmptyString } from "@t3tools/contracts";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
-import type { ProviderChangeRequestWatchFingerprint } from "@t3tools/source-control-core/server/PullRequestProvider";
+import type {
+  ProviderCheck,
+  ProviderChangeRequestWatchFingerprint,
+} from "@t3tools/source-control-core/server/PullRequestProvider";
 
 /** Unknown pipeline or merge status values must not fail the whole payload. */
 const RawUserSchema = Schema.Struct({
@@ -235,7 +238,7 @@ export interface GitLabMergeRequestDetail extends GitLabMergeRequestListItem {
   readonly mergedAt: string | null;
   readonly closedAt: string | null;
   readonly reviewers: ReadonlyArray<PullRequestActor>;
-  readonly checks: ReadonlyArray<PullRequestCheck>;
+  readonly checks: ReadonlyArray<ProviderCheck>;
   readonly diffRevision?: { readonly baseOid: string; readonly headOid: string };
   /** False only where GitLab said so; an answer without the field leaves merging permitted. */
   readonly viewerCanMerge: boolean;
@@ -353,6 +356,7 @@ export const PIPELINE_STAGES_GRAPHQL_QUERY = `query($fullPath: ID!, $iid: String
     mergeRequest(iid: $iid) {
       headPipeline {
         path
+        project { id }
         stages(first: 100) {
           nodes {
             name
@@ -360,7 +364,7 @@ export const PIPELINE_STAGES_GRAPHQL_QUERY = `query($fullPath: ID!, $iid: String
             detailedStatus { label detailsPath }
             jobs(first: 100) {
               nodes {
-                name status allowFailure retried webPath detailedStatus { label }
+                id name status allowFailure retried webPath detailedStatus { label }
                 downstreamPipeline { status path }
               }
               pageInfo { hasNextPage }
@@ -376,6 +380,7 @@ export const PIPELINE_STAGES_GRAPHQL_QUERY = `query($fullPath: ID!, $iid: String
 const OptionalString = Schema.optional(Schema.NullOr(Schema.String));
 
 const RawStageJobSchema = Schema.Struct({
+  id: OptionalString,
   name: OptionalString,
   status: OptionalString,
   allowFailure: Schema.optional(Schema.NullOr(Schema.Boolean)),
@@ -419,6 +424,7 @@ const RawPipelineStagesSchema = Schema.Struct({
                 headPipeline: Schema.NullOr(
                   Schema.Struct({
                     path: OptionalString,
+                    project: Schema.optional(Schema.NullOr(Schema.Struct({ id: OptionalString }))),
                     stages: Schema.optional(
                       Schema.NullOr(
                         Schema.Struct({
@@ -454,7 +460,7 @@ const decodePipelineStages = decodeJsonResult(RawPipelineStagesSchema);
 export function decodePipelineStageChecksJson(
   raw: string,
   origin: string,
-): Result.Result<ReadonlyArray<PullRequestCheck> | null, DecodeFailure> {
+): Result.Result<ReadonlyArray<ProviderCheck> | null, DecodeFailure> {
   const decoded = decodePipelineStages(raw);
   if (!Result.isSuccess(decoded)) {
     return Result.fail(decoded.failure);
@@ -469,7 +475,8 @@ export function decodePipelineStageChecksJson(
     return Result.succeed(null);
   }
   const link = (path: string | null) => (path?.startsWith("/") ? `${origin}${path}` : null);
-  const checks: Array<PullRequestCheck> = [];
+  const projectId = /^gid:\/\/gitlab\/Project\/([1-9]\d*)$/.exec(pipeline?.project?.id ?? "")?.[1];
+  const checks: Array<ProviderCheck> = [];
   for (const stage of pipeline?.stages?.nodes ?? []) {
     const name = trimmed(stage?.name);
     if (stage === null || name === null) continue;
@@ -492,12 +499,18 @@ export function decodePipelineStageChecksJson(
       // A trigger job reads as its downstream pipeline, as `decodeTriggerJobChecksJson` explains.
       const downstream = job.downstreamPipeline;
       const status = toPipelineStatus(downstream ? downstream.status : job.status);
+      // Stage jobs also include external commit statuses and bridges with job-shaped URLs.
+      // Only a native build has a trace and retry endpoint on the pipeline's project (possibly a fork).
+      const jobId = /^gid:\/\/gitlab\/Ci::Build\/([1-9]\d*)$/.exec(job.id ?? "")?.[1];
       checks.push({
         name: `${name} / ${trimmed(job.name)}`,
         // The same reading as `manual`: GitLab was told this failure does not fail the pipeline.
         status: status === "failure" && job.allowFailure === true ? "neutral" : status,
         description: downstream ? "Downstream pipeline" : trimmed(job.detailedStatus?.label),
         url: link(trimmed(downstream ? downstream.path : job.webPath)),
+        ...(downstream || projectId === undefined || jobId === undefined
+          ? {}
+          : { nativeId: `${projectId}/${jobId}` }),
       });
     }
   }
@@ -879,11 +892,11 @@ export function decodeDiscussionsJson(
     let line: number | null | undefined;
     if (position.position_type === "text") {
       side = position.new_line === null || position.new_line === undefined ? "left" : "right";
-      path = trimmed(side === "left" ? position.old_path : position.new_path);
+      path = (side === "left" ? position.old_path : position.new_path) || null;
       line = side === "left" ? position.old_line : position.new_line;
     } else if (position.position_type === "file" || position.position_type === "image") {
       side = "right";
-      path = trimmed(position.new_path) ?? trimmed(position.old_path);
+      path = position.new_path || position.old_path || null;
       line = null;
     } else {
       continue;
@@ -971,7 +984,7 @@ export function decodeNotesJson(
       body,
       createdAt: value.created_at,
       url: null,
-      path: trimmed(value.position?.new_path) ?? trimmed(value.position?.old_path),
+      path: value.position?.new_path || value.position?.old_path || null,
       reviewState: null,
     });
   }
@@ -1089,6 +1102,13 @@ function mergeRequestPatch(entries: ReadonlyArray<unknown>): GitLabMergeRequestP
       `diff --git ${quoteGitPatchPath(`a/${value.old_path}`)} ${quoteGitPatchPath(`b/${value.new_path}`)}`,
       ...(value.new_file === true ? [`new file mode ${value.b_mode ?? "100644"}`] : []),
       ...(value.deleted_file === true ? [`deleted file mode ${value.a_mode ?? "100644"}`] : []),
+      ...(value.new_file !== true &&
+      value.deleted_file !== true &&
+      value.a_mode &&
+      value.b_mode &&
+      value.a_mode !== value.b_mode
+        ? [`old mode ${value.a_mode}`, `new mode ${value.b_mode}`]
+        : []),
       ...(value.renamed_file === true
         ? [
             // GitLab has no similarity score; Pierre needs this header to keep the rename.

@@ -24,6 +24,7 @@ export function SearchOptionButton(props: {
             )}
             size="compact"
             variant="ghost"
+            onMouseDown={(event) => event.preventDefault()}
             onClick={props.onClick}
             disabled={props.disabled}
           />

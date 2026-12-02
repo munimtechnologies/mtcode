@@ -3,17 +3,20 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { EnvironmentId, ThreadId } from "./baseSchemas.ts";
 import { DesktopPreviewAutomationSetViewportInputSchema } from "./ipc.ts";
+import { truncatePreviewTitle } from "./preview.ts";
 import {
   PreviewAutomationHost,
   PreviewAutomationInvalidSelectorError,
   PreviewAutomationOpenInput,
   PreviewAutomationStatus,
+  PreviewAutomationUploadInput,
 } from "./previewAutomation.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 const decodeOpenInput = Schema.decodeUnknownSync(PreviewAutomationOpenInput);
 const decodeAutomationHost = Schema.decodeUnknownSync(PreviewAutomationHost);
 const decodeAutomationStatus = Schema.decodeUnknownSync(PreviewAutomationStatus);
+const decodeUploadInput = Schema.decodeUnknownSync(PreviewAutomationUploadInput);
 const decodeSetViewportInput = Schema.decodeUnknownSync(
   DesktopPreviewAutomationSetViewportInputSchema,
 );
@@ -100,6 +103,15 @@ describe("DesktopPreviewAutomationSetViewportInputSchema", () => {
   });
 });
 
+describe("PreviewAutomationUploadInput", () => {
+  it("keeps trailing whitespace in upload paths", () => {
+    expect(decodeUploadInput({ paths: ["/tmp/t3-upload/report.txt "] }).paths).toEqual([
+      "/tmp/t3-upload/report.txt ",
+    ]);
+    expect(() => decodeUploadInput({ paths: [""] })).toThrow();
+  });
+});
+
 describe("PreviewAutomationInvalidSelectorError", () => {
   const invalidSelector = (selectorKind: "locator" | "selector") =>
     new PreviewAutomationInvalidSelectorError({
@@ -132,5 +144,14 @@ describe("PreviewAutomationInvalidSelectorError", () => {
     expect(message).toMatch(/CSS/);
     expect(message).toMatch(/\blocator\b/);
     expect(message).toContain("aria-ref=");
+  });
+});
+
+describe("truncatePreviewTitle", () => {
+  const flag = "\uD83C\uDDEF\uD83C\uDDF5";
+
+  it("does not leave the first half of a flag", () => {
+    expect(truncatePreviewTitle(`${"a".repeat(510)}${flag}END`)).toBe("a".repeat(510));
+    expect(truncatePreviewTitle(`${"a".repeat(508)}${flag}END`)).toBe(`${"a".repeat(508)}${flag}`);
   });
 });

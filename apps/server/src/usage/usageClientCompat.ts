@@ -56,5 +56,12 @@ export function projectUsageSummaryForClient(
     contractVersion: HOSTED_USAGE_CONTRACT_VERSION,
     buckets: summary.buckets.filter((bucket) => isHostedProvider(bucket.provider)),
     sources: summary.sources.filter((source) => isHostedProvider(source.fingerprint.provider)),
+    ...(summary.accessRequests === undefined
+      ? {}
+      : {
+          accessRequests: summary.accessRequests.filter((request) =>
+            isHostedProvider(request.provider),
+          ),
+        }),
   };
 }

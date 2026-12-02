@@ -57,6 +57,7 @@ const PUBLISH_RESULT: SourceControlPublishRepositoryResult = {
 function session(client: WsRpcProtocolClient, sourceControlSshPasswordPrompts = false): RpcSession {
   return {
     client,
+    awaitingReply: Effect.succeed(false),
     initialConfig: Effect.succeed({
       environment: {
         environmentId: TARGET.environmentId,

@@ -43,6 +43,7 @@ function environment(
     phase: "connected",
     isPending: cost === null,
     canReadDiagnostics: true,
+    accessRequests: [],
     isConnected: true,
     error: null,
     summary:

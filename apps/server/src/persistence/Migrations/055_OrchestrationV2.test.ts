@@ -15,7 +15,7 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         migrationManifest.map(([id]) => id),
-        Array.from({ length: 128 }, (_, index) => index + 1),
+        Array.from({ length: 133 }, (_, index) => index + 1),
       );
     }),
   );
@@ -94,6 +94,11 @@ layer("055_OrchestrationV2", (it) => {
         [126, "WorkflowMailSender"],
         [127, "WorkflowPools"],
         [128, "WorkflowRunSubject"],
+        [129, "PeerLinkReachabilityErrors"],
+        [130, "AgentFeedbackErrorCode"],
+        [131, "WorkflowOpenedRunReceipts"],
+        [132, "WorkflowRunTagIndex"],
+        [133, "PullRequestThreadIndex"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
 
@@ -174,6 +179,11 @@ layer("055_OrchestrationV2", (it) => {
         { migration_id: 126, name: "WorkflowMailSender" },
         { migration_id: 127, name: "WorkflowPools" },
         { migration_id: 128, name: "WorkflowRunSubject" },
+        { migration_id: 129, name: "PeerLinkReachabilityErrors" },
+        { migration_id: 130, name: "AgentFeedbackErrorCode" },
+        { migration_id: 131, name: "WorkflowOpenedRunReceipts" },
+        { migration_id: 132, name: "WorkflowRunTagIndex" },
+        { migration_id: 133, name: "PullRequestThreadIndex" },
       ]);
 
       const tables = yield* sql<{ readonly name: string }>`
