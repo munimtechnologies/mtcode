@@ -298,23 +298,37 @@ describe("vcsActionState", () => {
         },
       ];
 
-      const actual = yield* consumeVcsActionProgress(Stream.fromIterable(events), {
-        target,
-        transportActionId,
-        actionId,
-        action,
-        onProgress: (event) =>
-          Effect.sync(() => {
-            observed.push(event);
-          }),
-        resolveSshPasswordPrompt: (request) =>
-          Effect.sync(() => {
-            promptRequests.push(request.requestId);
-          }),
-      });
+      let drainedAfterTerminal = false;
+      const actual = yield* consumeVcsActionProgress(
+        Stream.fromIterable(events).pipe(
+          Stream.concat(
+            Stream.fromEffect(
+              Effect.sync(() => {
+                drainedAfterTerminal = true;
+              }),
+            ).pipe(Stream.drain),
+          ),
+          Stream.concat(Stream.fail("connection lost")),
+        ),
+        {
+          target,
+          transportActionId,
+          actionId,
+          action,
+          onProgress: (event) =>
+            Effect.sync(() => {
+              observed.push(event);
+            }),
+          resolveSshPasswordPrompt: (request) =>
+            Effect.sync(() => {
+              promptRequests.push(request.requestId);
+            }),
+        },
+      );
 
       expect(actual).toEqual(result);
       expect(promptRequests).toEqual(["prompt-1"]);
+      expect(drainedAfterTerminal).toBe(true);
       expect(observed.map((event) => event.actionId)).toEqual([actionId, actionId]);
       expect(observed.map((event) => event.kind)).toEqual(["phase_started", "action_finished"]);
     }),
@@ -406,6 +420,37 @@ describe("vcsActionState", () => {
 
       expect(error).toBeInstanceOf(VcsActionRemoteFailureError);
       expect(promptCalls).toBe(1);
+    }),
+  );
+
+  it.effect("keeps the server's error when it follows a failed action", () =>
+    Effect.gen(function* () {
+      const target = { environmentId, cwd };
+      const transportActionId = createVcsActionTransportId(target, actionId);
+      const error = yield* consumeVcsActionProgress(
+        Stream.concat(
+          Stream.fromIterable<GitActionProgressEvent>([
+            {
+              actionId: transportActionId,
+              action,
+              cwd,
+              kind: "action_failed",
+              phase: "push",
+              message: "main is no longer checked out",
+            },
+          ]),
+          Stream.fail("main is no longer checked out"),
+        ),
+        {
+          target,
+          transportActionId,
+          actionId,
+          action,
+          onProgress: () => Effect.void,
+        },
+      ).pipe(Effect.flip);
+
+      expect(error).toBe("main is no longer checked out");
     }),
   );
 

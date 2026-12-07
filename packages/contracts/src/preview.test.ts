@@ -8,18 +8,23 @@ import {
   PreviewAutomationHost,
   PreviewAutomationInvalidSelectorError,
   PreviewAutomationOpenInput,
+  PreviewAutomationPressInput,
   PreviewAutomationStatus,
   PreviewAutomationUploadInput,
+  PreviewAutomationWaitForInput,
 } from "./previewAutomation.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 const decodeOpenInput = Schema.decodeUnknownSync(PreviewAutomationOpenInput);
 const decodeAutomationHost = Schema.decodeUnknownSync(PreviewAutomationHost);
 const decodeAutomationStatus = Schema.decodeUnknownSync(PreviewAutomationStatus);
+const decodePressInput = Schema.decodeUnknownSync(PreviewAutomationPressInput);
 const decodeUploadInput = Schema.decodeUnknownSync(PreviewAutomationUploadInput);
 const decodeSetViewportInput = Schema.decodeUnknownSync(
   DesktopPreviewAutomationSetViewportInputSchema,
 );
+const decodeWaitForInput = Schema.decodeUnknownSync(PreviewAutomationWaitForInput);
+const encodeWaitForInput = Schema.encodeSync(PreviewAutomationWaitForInput);
 
 describe("PreviewAutomationOpenInput", () => {
   it.each(["default", "incognito", "profile-feature-a"])(
@@ -109,6 +114,31 @@ describe("PreviewAutomationUploadInput", () => {
       "/tmp/t3-upload/report.txt ",
     ]);
     expect(() => decodeUploadInput({ paths: [""] })).toThrow();
+  });
+});
+
+describe("PreviewAutomationPressInput", () => {
+  it("accepts the single-space key while rejecting empty and padded keys", () => {
+    expect(decodePressInput({ key: " " })).toEqual({ key: " " });
+    expect(decodePressInput({ key: " ", modifiers: ["Shift"] })).toEqual({
+      key: " ",
+      modifiers: ["Shift"],
+    });
+    expect(decodePressInput({ key: "Enter" })).toEqual({ key: "Enter" });
+    for (const key of ["", "  ", "\t", " Enter ", " a", "a "]) {
+      expect(() => decodePressInput({ key })).toThrow();
+    }
+  });
+});
+
+describe("PreviewAutomationWaitForInput", () => {
+  it("keeps edge whitespace in wait text while rejecting blank text", () => {
+    const input = { text: "READY ", timeoutMs: 60 };
+    expect(decodeWaitForInput(input)).toEqual(input);
+    expect(encodeWaitForInput(input)).toEqual(input);
+    for (const text of ["", "   "]) {
+      expect(() => decodeWaitForInput({ text })).toThrow();
+    }
   });
 });
 

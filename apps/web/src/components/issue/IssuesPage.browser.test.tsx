@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
     >(),
   registry: null as unknown as AtomRegistry.AtomRegistry,
   detailReads: [] as Array<string>,
+  search: null as Record<string, string> | null,
 }));
 const environmentId = EnvironmentId.make("env-1");
 const answers = Atom.make<ReadonlyArray<readonly [EnvironmentId, IssueListResult]>>([]);
@@ -37,7 +38,7 @@ const answers = Atom.make<ReadonlyArray<readonly [EnvironmentId, IssueListResult
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
   useNavigate: (() => state.navigate) as never,
-  useSearch: (() => selectedIssue) as never,
+  useSearch: (() => state.search ?? selectedIssue) as never,
 }));
 vi.mock(import("~/state/server"), async (original) => {
   const { Atom } = await import("effect/reactivity");
@@ -121,6 +122,7 @@ function setup() {
   state.navigate.mockReset();
   state.loadPage.mockReset();
   state.detailReads = [];
+  state.search = null;
   const registry = AtomRegistry.make();
   state.registry = registry;
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
@@ -344,6 +346,40 @@ describe("IssuesPage selection", () => {
     expect(rowReads().length).toBeGreaterThan(readsBeforeClick);
     expect(new Set(rowReads())).toEqual(prefetched);
   });
+
+  it("hides the issue panel when Back clears the selection and reopens it on Forward", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Selected issue", "next")]]);
+    const listOnly = { who: "all", status: "open" };
+    state.search = listOnly;
+    const ui = () => (
+      <RegistryContext value={setupState.registry}>
+        <IssuesPage />
+      </RegistryContext>
+    );
+    await using screen = await render(ui());
+    const row = screen.getByRole("button", { name: /Selected issue/ });
+    const panelOpen = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ISSUES_PANEL_REF)
+        .isOpen;
+
+    await act(() => (row.element() as HTMLButtonElement).click());
+    state.search = selectedIssue;
+    await screen.rerender(ui());
+    await expect.element(row).toHaveAttribute("aria-current", "true");
+    const tabs = panelSurfaces();
+
+    state.search = listOnly;
+    await screen.rerender(ui());
+    await expect.element(row).not.toHaveAttribute("aria-current");
+    expect(panelOpen()).toBe(false);
+    expect(panelSurfaces()).toEqual(tabs);
+
+    state.search = selectedIssue;
+    await screen.rerender(ui());
+    await expect.element(row).toHaveAttribute("aria-current", "true");
+    expect(panelOpen()).toBe(true);
+  });
 });
 
 describe("IssueFiltersMenu keyboard focus", () => {
@@ -412,5 +448,61 @@ describe("IssueFiltersMenu keyboard focus", () => {
 
     await userEvent.keyboard("{Escape}");
     await expect.element(assigneeTrigger).toHaveFocus();
+  });
+
+  it("focuses the Projects search input when opened from the keyboard", async () => {
+    const onHiddenProjects = vi.fn();
+    const Icon = () => null;
+    const projects = Array.from({ length: 9 }, (_, index) => ({
+      id: ProjectId.make(`project-${index + 1}`),
+      environmentId,
+      title: `proj-${index + 1}`,
+      workspaceRoot: `/work/proj-${index + 1}`,
+    }));
+    await using screen = await render(
+      <IssueFiltersMenu
+        state="open"
+        stateOptions={[{ value: "open", label: "Open", Icon }]}
+        onState={() => {}}
+        involvement="all"
+        involvementOptions={[{ value: "all", label: "All", Icon }]}
+        onInvolvement={() => {}}
+        scopes={[]}
+        labels={[]}
+        onLabels={() => {}}
+        assignee={undefined}
+        onAssignee={() => {}}
+        projects={projects}
+        hiddenProjects={new Set()}
+        onHiddenProjects={onHiddenProjects}
+      />,
+      { router: false },
+    );
+
+    const filtersButton = screen.getByRole("button", { name: "Filters" });
+    filtersButton.element().focus();
+    await userEvent.keyboard("{Enter}");
+
+    const projectsTrigger = page.getByRole("menuitem", { name: /Projects/ });
+    await expect.element(projectsTrigger).toBeVisible();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    await expect.element(projectsTrigger).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    const projectsSearch = page.getByPlaceholder("Search projects");
+    await expect.element(projectsSearch).toHaveFocus();
+    await userEvent.keyboard("proj-9");
+    await expect.element(projectsSearch).toHaveValue("proj-9");
+    await expect.element(page.getByRole("menuitemcheckbox", { name: /proj-9/ })).toBeVisible();
+    await expect
+      .element(page.getByRole("menuitemcheckbox", { name: /proj-1/ }))
+      .not.toBeInTheDocument();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    expect(onHiddenProjects).toHaveBeenLastCalledWith([
+      [environmentId, ProjectId.make("project-9")],
+    ]);
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(projectsTrigger).toHaveFocus();
   });
 });

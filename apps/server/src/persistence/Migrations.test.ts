@@ -243,14 +243,14 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("upgrades an MT Code database at fork id 128 to 134", () =>
+  it.effect("upgrades an MT Code database at fork id 134 to 139", () =>
     Effect.gen(function* () {
-      yield* runMigrations({ toMigrationInclusive: 128 });
+      yield* runMigrations({ toMigrationInclusive: 134 });
       assert.deepStrictEqual(
         yield* runMigrations(),
-        migrationManifest.filter(([id]) => id > 128),
+        migrationManifest.filter(([id]) => id > 134),
       );
-      assert.strictEqual(migrationManifest.at(-1)?.[0], 134);
+      assert.strictEqual(migrationManifest.at(-1)?.[0], 139);
       assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );

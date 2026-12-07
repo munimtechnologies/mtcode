@@ -189,6 +189,13 @@ describe("parseMarkdownFileLink", () => {
     );
   });
 
+  // regression: #48823 Codex writes Windows sandbox links without a slash before the drive
+  it("resolves a sandbox link to a Windows drive path written without a leading slash", () => {
+    const expected = { path: "C:/t3-repro/sandbox-link-probe.md" };
+    expect(parseMarkdownFileLink("sandbox:/C:/t3-repro/sandbox-link-probe.md")).toEqual(expected);
+    expect(parseMarkdownFileLink("sandbox:C:/t3-repro/sandbox-link-probe.md")).toEqual(expected);
+  });
+
   it("recognizes a relative folder that ends in a slash", () => {
     expect(parseMarkdownFileLink("patches/")).toEqual({ path: "patches/" });
     expect(parseMarkdownFileLink("docs/My%20Folder/")?.path).toBe("docs/My Folder/");
@@ -249,6 +256,13 @@ describe("workspaceRelativeFilePath", () => {
 
 describe("extractInlineCodeSpans", () => {
   it.each([
+    ['[example](https://example.com "`/tmp/other/main.ts`")', ["/tmp/current/main.ts"]],
+    ["[`example`](https://example.com/`/tmp/other/main.ts`)", ["example", "/tmp/current/main.ts"]],
+  ])("ignores backticks in accepted link tails: %s", (link, spans) => {
+    expect(extractInlineCodeSpans(`${link} and \`/tmp/current/main.ts\``)).toEqual(spans);
+  });
+
+  it.each([
     ["``./a/shared.ts`` and `./b/shared.ts`", ["./a/shared.ts", "./b/shared.ts"]],
     ["``a ` b`` and `./b/shared.ts`", ["a ` b", "./b/shared.ts"]],
     ["``unclosed and `./b/shared.ts`", ["./b/shared.ts"]],
@@ -283,6 +297,7 @@ describe("extractInlineCodeSpans", () => {
     ["Example\n\n    `src/a/index.ts`\n\nOpen `src/b/index.ts`", ["src/b/index.ts"]],
     ["\r\t`src/a/index.ts`\r\rOpen `src/b/index.ts`", ["src/b/index.ts"]],
     ["Example\n    `src/a/index.ts`\n\n    `src/b/index.ts`", ["src/a/index.ts"]],
+    ["[^`src/a/index.ts`]: ***\n`src/b/index.ts`", ["src/b/index.ts"]],
   ])("skips code spans inside code blocks in %j", (markdown, spans) => {
     expect(extractInlineCodeSpans(markdown)).toEqual(spans);
   });
@@ -304,6 +319,12 @@ describe("extractMarkdownLinkHrefs", () => {
     ["[".repeat(32_000), []],
     ["[a](<foo)bar> invalid [b](ok)", ["<foo", "ok"]],
     ["[[[nested](src/main.ts) [unfinished", ["src/main.ts"]],
+    ["![x [a.ts](src/a.ts)](img.png) [a.ts](lib/a.ts)", ["img.png", "lib/a.ts"]],
+    ["[a\n# heading\nb](src/a.ts) [a.ts](lib/a.ts)", ["lib/a.ts"]],
+    ["[a\n===\nb](src/a.ts) [a.ts](lib/a.ts)", ["lib/a.ts"]],
+    ["> [a\n> ---\n> b](src/a.ts) [a.ts](lib/a.ts)", ["lib/a.ts"]],
+    ["[a\n***\nb](src/a.ts) [a.ts](lib/a.ts)", ["lib/a.ts"]],
+    ["[a\nb](src/a.ts)\n===\n\n- [c](lib/a.ts)", ["src/a.ts", "lib/a.ts"]],
     [
       "[![a](a.png)](src/index.ts) [![b](b.png)](lib/index.ts)",
       ["a.png", "src/index.ts", "b.png", "lib/index.ts"],
@@ -425,7 +446,8 @@ describe("extractMarkdownLinkHrefs", () => {
       "[left](./left\u00a0folder/a.ts) and [right](./right/a.ts)",
       ["./left\u00a0folder/a.ts", "./right/a.ts"],
     ],
-    ["[a](./a.ts\f) [b](./b.ts\v) [c](ok)", ["ok"]],
+    ["[a](./a.ts\f) [b](./b.ts\v) [c](ok)", ["./a.ts", "./b.ts", "ok"]],
+    ['[a](\f./one/a.ts\v"title"\f) and [b](./two/a.ts)', ["./one/a.ts", "./two/a.ts"]],
     [
       "[left](./left/a.ts\u00a0) and [right](./right/a.ts\u00a0)",
       ["./left/a.ts\u00a0", "./right/a.ts\u00a0"],

@@ -390,6 +390,40 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
       expect(yield* byPath(name, scope), name).toContain("only full-access threads");
       expect(yield* byPath(name, fullAccess), name).toContain("not a readable HTML document");
     }
+    // Inlining a local image is a read the server does for the caller as well, however the
+    // reference is spelled.
+    const withLocalImage = (
+      name: string,
+      caller: McpInvocationContext.McpInvocationScope,
+      html: string,
+    ) =>
+      server
+        .callTool({
+          name,
+          arguments: {
+            html,
+            ...(name === "html_render" ? { title: "Revenue", height: 240 } : {}),
+          },
+        })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, caller),
+          Effect.provideService(McpSchema.McpServerClient, client),
+          Effect.map((result) => (result.isError ? JSON.stringify(result.content) : undefined)),
+        );
+    const localImagePages = [
+      '<img src="/t3-missing-dir/private.png">',
+      '<p title="<head>">"/t3-missing-dir/private.png"</p>',
+    ];
+    for (const name of ["html_preview", "html_render"]) {
+      for (const html of localImagePages) {
+        expect(yield* withLocalImage(name, scope, html), `${name}: ${html}`).toContain(
+          "Only full-access threads may pass a local image path",
+        );
+      }
+    }
+    expect(yield* withLocalImage("html_render", fullAccess, localImagePages[0]!)).toContain(
+      "could not be read: /t3-missing-dir/private.png",
+    );
   }).pipe(
     Effect.provide(
       McpHttpServer.layerHtmlToolkit.pipe(
@@ -1432,13 +1466,12 @@ it.effect.each(["t3_thread_interrupt", "t3_workflow_stop"])(
 );
 
 it.effect(
-  "t3_background_wait marks work from a turn Claude started before T3 started its run",
+  "t3_background_wait marks work from a turn Claude started before T3 started its run and reports unmatched tasks as task_not_found",
   () =>
     Effect.gen(function* () {
       const server = yield* McpServer.McpServer;
-      const result = yield* server
-        .callTool({ name: "t3_background_wait", arguments: { taskIds: ["checks"] } })
-        .pipe(
+      const callWait = (taskIds: ReadonlyArray<string>) =>
+        server.callTool({ name: "t3_background_wait", arguments: { taskIds } }).pipe(
           Effect.provideService(McpInvocationContext.McpInvocationContext, {
             ...scope,
             capabilities: new Set<McpInvocationContext.McpCapability>([
@@ -1448,7 +1481,10 @@ it.effect(
           }),
           Effect.provideService(McpSchema.McpServerClient, client),
         );
+      const result = yield* callWait(["checks"]);
       expect(result.structuredContent).toEqual({ matched: ["checks"], unmatched: [] });
+      const missing = yield* callWait(["missing"]);
+      expect(declaredFailure(missing)).toMatchObject({ code: "task_not_found" });
     }).pipe(
       Effect.provide(
         layerOrchestratorToolkit.pipe(
@@ -1458,8 +1494,15 @@ it.effect(
             Layer.mock(ThreadManagement.ThreadManagementService)({
               getThreadShell: (id) =>
                 Effect.succeed(McpToolAccessTestkit.liveThreadShell(id, { activeRunId: null })),
-              awaitBackgroundTasks: ({ taskIds }) =>
-                Effect.succeed({ matched: taskIds, unmatched: [] }),
+              awaitBackgroundTasks: ({ threadId, taskIds }) =>
+                taskIds.includes("checks")
+                  ? Effect.succeed({ matched: taskIds, unmatched: [] })
+                  : Effect.fail(
+                      new ThreadManagement.ThreadManagementBackgroundWaitError({
+                        threadId,
+                        reason: "unmatched",
+                      }),
+                    ),
             }),
           ),
           Layer.provide(ServerSettings.layerTest()),

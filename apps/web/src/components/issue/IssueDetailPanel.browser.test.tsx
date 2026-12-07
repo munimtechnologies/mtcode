@@ -59,6 +59,9 @@ const state = vi.hoisted(() => ({
   comment: vi.fn(async (_value: unknown): Promise<AsyncResult.AsyncResult<void, string>> =>
     AsyncResult.success(undefined),
   ),
+  update: vi.fn(async (_value: unknown): Promise<AsyncResult.AsyncResult<void, string>> =>
+    AsyncResult.success(undefined),
+  ),
 }));
 
 vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => state.openLink }));
@@ -69,10 +72,15 @@ vi.mock(import("~/state/use-atom-command"), async (original) => {
     useAtomCommand: ((command, options) =>
       command.label === issueEnvironment.comment.label
         ? state.comment
-        : actual.useAtomCommand(command, options)) as typeof actual.useAtomCommand,
+        : command.label === issueEnvironment.update.label
+          ? state.update
+          : actual.useAtomCommand(command, options)) as typeof actual.useAtomCommand,
   };
 });
-vi.mock(import("./IssueThreadLinks"), () => ({ IssueThreadLinks: (() => null) as never }));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => true,
+}));
 vi.mock(import("~/state/issues"), async (original) => {
   const { Atom } = await import("effect/reactivity");
   const actual = await original();
@@ -202,18 +210,83 @@ describe("IssueDetailPanel", () => {
         <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />
       </RightPanelSheet>,
     );
-    await act(() =>
-      (page.getByRole("button", { name: "Edit title" }).element() as HTMLElement).click(),
-    );
+    const editTitleButton = page.getByRole("button", { name: "Edit title" });
+    await act(() => (editTitleButton.element() as HTMLElement).click());
     const input = page.getByRole("textbox", { name: "Issue title" });
     await expect.element(input).toHaveFocus();
 
     await userEvent.keyboard("{Escape}");
     await expect.element(input).not.toBeInTheDocument();
+    await expect.element(editTitleButton).toHaveFocus();
     expect(onCloseSheet).not.toHaveBeenCalled();
 
     await userEvent.keyboard("{Escape}");
-    expect(onCloseSheet).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(onCloseSheet).toHaveBeenCalledTimes(1));
+  });
+
+  it("returns focus to Edit title after submitting the title", async () => {
+    setComments([]);
+    state.update.mockClear();
+    await using _screen = await render(
+      <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />,
+    );
+    const editTitleButton = page.getByRole("button", { name: "Edit title" });
+    const input = page.getByRole("textbox", { name: "Issue title" });
+    for (const title of [null, "", "Renamed issue"]) {
+      await act(() => (editTitleButton.element() as HTMLElement).click());
+      await expect.element(input).toHaveFocus();
+      if (title !== null) {
+        await userEvent.clear(input);
+        if (title) await userEvent.type(input, title);
+      }
+      await userEvent.keyboard("{Enter}");
+      await expect.element(input).not.toBeInTheDocument();
+      await expect.element(editTitleButton).toHaveFocus();
+    }
+    expect(state.update).toHaveBeenCalledOnce();
+    expect(state.update).toHaveBeenCalledWith(
+      expect.objectContaining({ input: expect.objectContaining({ title: "Renamed issue" }) }),
+    );
+  });
+
+  it("leaves focus alone when it moved elsewhere while the title saved", async () => {
+    setComments([]);
+    const saved = Promise.withResolvers<AsyncResult.AsyncResult<void, string>>();
+    state.update.mockClear().mockImplementationOnce(() => saved.promise);
+    await using _screen = await render(
+      <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />,
+    );
+    const input = page.getByRole("textbox", { name: "Issue title" });
+    const editDescriptionButton = page.getByRole("button", { name: "Edit description" });
+    await act(() =>
+      (page.getByRole("button", { name: "Edit title" }).element() as HTMLElement).click(),
+    );
+    await userEvent.clear(input);
+    await userEvent.type(input, "Renamed issue");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(state.update).toHaveBeenCalledOnce());
+    await act(() => (editDescriptionButton.element() as HTMLElement).focus());
+
+    await act(async () => saved.resolve(AsyncResult.success(undefined)));
+    await expect.element(input).not.toBeInTheDocument();
+    await expect.element(editDescriptionButton).toHaveFocus();
+  });
+
+  it("returns focus to Edit description when cancelling the description edit", async () => {
+    setComments([]);
+    await using screen = await render(
+      <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />,
+    );
+    const editDescriptionButton = screen.getByRole("button", { name: "Edit description" });
+    await editDescriptionButton.click();
+    const editor = screen.getByRole("textbox", { name: "Description" });
+    await expect.element(editor).toHaveFocus();
+
+    await userEvent.keyboard("{Tab}");
+    await expect.element(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(editor).not.toBeInTheDocument();
+    await expect.element(editDescriptionButton).toHaveFocus();
   });
 
   it("finds a label when the search has surrounding spaces", async () => {
@@ -267,6 +340,37 @@ describe("IssueDetailPanel", () => {
     );
   });
 
+  it("keeps an expanded comment expanded after switching to another tab and back", async () => {
+    setComments([
+      {
+        id: "long",
+        author: null,
+        body: Array.from({ length: 40 }, (_, index) => `Log line ${index + 1}`).join("\n\n"),
+        createdAt: "2026-01-02T00:00:00.000Z",
+        url: `${url}#issuecomment-long`,
+      },
+    ]);
+    const threadRef = { environmentId: "env-1", threadId: "thread-1" } as never;
+    const issueTab = (
+      <IssueDetailPanel
+        key="issue-tab"
+        environmentId={"env-1" as never}
+        reference={reference}
+        threadRef={threadRef}
+      />
+    );
+    await using screen = await render(issueTab);
+    await screen.getByRole("button", { name: "Show full comment" }).click();
+    await expect.element(screen.getByRole("button", { name: "Show less" })).toBeInTheDocument();
+
+    await screen.rerender(<div>Another tab</div>);
+    await screen.rerender(issueTab);
+
+    await expect
+      .element(screen.getByRole("button", { name: "Show less" }))
+      .toHaveAttribute("aria-expanded", "true");
+  });
+
   it("keeps an unsent draft and its audience across issues until it posts", async () => {
     state.comment.mockClear();
     state.comment.mockResolvedValueOnce(AsyncResult.failure(Cause.fail("Try again")));
@@ -301,9 +405,27 @@ describe("IssueDetailPanel", () => {
 
     await send.click();
     await expect.element(field).toHaveValue("");
+    await expect.element(field).toHaveFocus();
     await expect.element(internal).toBeInTheDocument();
     expect(state.comment).toHaveBeenLastCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ body, audience: "public" }) }),
     );
+  });
+
+  it("returns focus to Link to thread when Escape closes the thread picker", async () => {
+    setComments([]);
+    await using screen = await render(
+      <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />,
+    );
+    const linkButton = screen.getByRole("button", { name: "Link to thread" });
+    await act(() => (linkButton.element() as HTMLElement).focus());
+
+    await userEvent.keyboard("{Enter}");
+    const search = page.getByPlaceholder("Search threads or projects...");
+    await expect.element(search).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(search).not.toBeInTheDocument();
+    await expect.element(linkButton).toHaveFocus();
   });
 });

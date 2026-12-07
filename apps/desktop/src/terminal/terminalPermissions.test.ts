@@ -14,6 +14,7 @@ function permissionSpawner(exitCode: Effect.Effect<ChildProcessSpawner.ExitCode>
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode,
+        exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited" as const, code })),
         isRunning: Effect.succeed(true),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),

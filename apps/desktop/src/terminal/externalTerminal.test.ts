@@ -107,14 +107,14 @@ describe("external terminal launch", () => {
 
 describe("external terminal process lifecycle", () => {
   function processSpawner(exitCode: number | null, onUnref: () => void) {
+    const exit =
+      exitCode === null ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(exitCode));
     return ChildProcessSpawner.make(() =>
       Effect.succeed(
         ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(1),
-          exitCode:
-            exitCode === null
-              ? Effect.never
-              : Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+          exitCode: exit,
+          exitStatus: Effect.map(exit, (code) => ({ _tag: "Exited" as const, code })),
           isRunning: Effect.succeed(exitCode === null),
           kill: () => Effect.void,
           unref: Effect.sync(() => {

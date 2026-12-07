@@ -137,11 +137,14 @@ const usageByWindowAtom = Atom.family((key: string) =>
           (option.phase === "connected" && result.waiting),
         isConnected: option.phase === "connected",
         canReadDiagnostics: true,
-        accessRequests: unansweredUsageAccessRequests({
-          canAnswer: sessionHasScope(sessionResult, AuthProvidersManageScope),
-          summary,
-          config: get(serverEnvironment.configValueAtom(environmentId)),
-        }),
+        accessRequests:
+          (summary?.accessRequests?.length ?? 0) === 0
+            ? []
+            : unansweredUsageAccessRequests({
+                canAnswer: sessionHasScope(sessionResult, AuthProvidersManageScope),
+                summary,
+                config: get(serverEnvironment.configValueAtom(environmentId)),
+              }),
         error: failed ? msg("This environment could not report usage.") : null,
         summary,
       });

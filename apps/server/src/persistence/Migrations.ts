@@ -185,6 +185,12 @@ import Migration0132 from "./Migrations/123_WorkflowRunTagIndex.ts";
 import Migration0133 from "./Migrations/124_PullRequestThreadIndex.ts";
 // Upstream 125; registered as the next free fork id.
 import Migration0134 from "./Migrations/125_WorkflowRunReferenceLookup.ts";
+// Upstream 126-130; registered as the next free fork ids.
+import Migration0135 from "./Migrations/126_ScheduledTaskPendingOutcome.ts";
+import Migration0136 from "./Migrations/127_ScheduledRunPromptIndex.ts";
+import Migration0137 from "./Migrations/128_RunRestartContinuationIndex.ts";
+import Migration0138 from "./Migrations/129_PendingSettleScripts.ts";
+import Migration0139 from "./Migrations/130_CleanMessageSearchIndex.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -348,6 +354,12 @@ const migrationEntries = [
   [133, "PullRequestThreadIndex", Migration0133],
   // Upstream 125 (workflow run reference lookup).
   [134, "WorkflowRunReferenceLookup", Migration0134],
+  // Upstream 126-130.
+  [135, "ScheduledTaskPendingOutcome", Migration0135],
+  [136, "ScheduledRunPromptIndex", Migration0136],
+  [137, "RunRestartContinuationIndex", Migration0137],
+  [138, "PendingSettleScripts", Migration0138],
+  [139, "CleanMessageSearchIndex", Migration0139],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

@@ -210,6 +210,7 @@ describe("serializeRenderedMarkdownFragment", () => {
       return {
         textContent: "",
         appendChild() {},
+        querySelectorAll: () => [],
         append(...nodes: Array<{ outerHTML: string }>) {
           children.push(...nodes);
         },
@@ -220,15 +221,25 @@ describe("serializeRenderedMarkdownFragment", () => {
       };
     };
     vi.stubGlobal("document", { createElement });
+    // The list-marker clone checks endpoints with instanceof; none of these fakes is a list.
+    vi.stubGlobal("Text", class {});
+    vi.stubGlobal("Element", class {});
+    const ancestor = {
+      nodeType: ELEMENT_NODE,
+      childNodes: [],
+      parentNode: null,
+      closest: (selector: string) => (selector === "[data-markdown-math]" ? math : null),
+    };
     const selection = {
       rangeCount: 1,
       getRangeAt: () => ({
         collapsed: false,
         cloneContents: () => new FakeText("1"),
-        commonAncestorContainer: {
-          nodeType: ELEMENT_NODE,
-          closest: (selector: string) => (selector === "[data-markdown-math]" ? math : null),
-        },
+        commonAncestorContainer: ancestor,
+        startContainer: ancestor,
+        startOffset: 0,
+        endContainer: ancestor,
+        endOffset: 0,
       }),
     } as unknown as Selection;
 
@@ -312,6 +323,40 @@ describe("serializeRenderedMarkdownFragment", () => {
     expect(serializeRenderedMarkdownFragment(asNode(container))).toBe(
       "1. [x] Run the tests\n\n   pnpm test",
     );
+  });
+
+  it.each([
+    ["Use #", String.raw`Use \#`],
+    ["Comments start with ###", String.raw`Comments start with \###`],
+    ["#", String.raw`\#`],
+  ])("keeps trailing hashes in copied headings: %s", (heading, escaped) => {
+    const container = new FakeElement("DIV").append(
+      new FakeElement("H2").append(new FakeText(heading)),
+      new FakeElement("P").append(new FakeText("Score: 5 #")),
+    );
+    const copied = serializeRenderedMarkdownFragment(asNode(container));
+
+    expect({ copied, heading: inline(readBack(copied)) }).toEqual({
+      copied: `## ${escaped}\n\nScore: 5 #`,
+      heading: ["h2", heading],
+    });
+  });
+
+  it.each([
+    ["H1", [new FakeText("one\ntwo")], "# one two", "one two"],
+    ["H2", [new FakeText("a"), new FakeElement("BR"), new FakeText("b")], "## a b", "a b"],
+    ["H3", [new FakeText("a"), new FakeElement("BR"), new FakeText("#")], "### a \\#", "a #"],
+  ])("keeps a multi-line %s as one copied heading", (tag, children, copied, text) => {
+    const heading = new FakeElement(tag).append(...children);
+    const markdown = serializeRenderedMarkdownFragment(
+      asNode(new FakeElement("DIV").append(heading)),
+    );
+    const tree = markdownTree(markdown);
+
+    expect({ markdown, blocks: elementsOf(tree).map(inline) }).toEqual({
+      markdown: copied,
+      blocks: [[tag.toLowerCase(), text]],
+    });
   });
 
   it("copies the complete quote, source, and comment instead of the comment-only chip label", () => {
@@ -469,7 +514,7 @@ describe("serializeRenderedMarkdownFragment", () => {
     );
     const expectedTable = "| - col | # col |\n| --- | --- |\n| - cell | 1. cell |";
     for (const [node, expected] of [
-      [el("DIV", el("H2", "Title", el("BR"), "- x")), "## Title\n\\- x"],
+      [el("DIV", el("H2", "Title", el("BR"), "- x")), "## Title - x"],
       [el("BODY", "- item"), "\\- item"],
       [
         el("DIV", el("DL", el("DT", "Term"), el("DD", "\n", el("UL", el("LI", "item"))))),
@@ -505,6 +550,21 @@ describe("serializeRenderedMarkdownFragment", () => {
       ["text", edge],
       [tag.toLowerCase(), value],
     ]);
+  });
+
+  it.each(["Wow!", "a\\!"])("keeps a copied link after %j from becoming an image", (prefix) => {
+    const href = "https://x.com/docs";
+    const paragraph = new FakeElement("P").append(
+      new FakeText(prefix),
+      new FakeElement("A", [], { href }).append(new FakeText("the docs")),
+    );
+    const container = new FakeElement("DIV").append(paragraph);
+    const pasted = readUserBack(serializeRenderedMarkdownFragment(asNode(container)));
+    expect(pasted.children.map(inline)).toEqual([
+      ["text", prefix],
+      ["a", "the docs"],
+    ]);
+    expect(elementsOf(pasted)[0]?.properties.href).toBe(href);
   });
 
   it("copies email links with their address and drops in-app destinations", () => {

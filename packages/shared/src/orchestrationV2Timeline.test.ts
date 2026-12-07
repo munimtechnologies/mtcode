@@ -7,6 +7,7 @@ import {
   interruptedRunContinuationMessageId,
   isInterruptedRunContinuationMessageId,
   isOrchestrationV2TurnItemVisible,
+  looksLikeInterimNarration,
 } from "./orchestrationV2Timeline.ts";
 
 const runId = RunId.make("run:timeline-visibility");
@@ -342,5 +343,20 @@ describe("interruptedRunContinuationMessageId", () => {
       isInterruptedRunContinuationMessageId(interruptedRunContinuationMessageId(stopped)),
     ).toBe(true);
     expect(isInterruptedRunContinuationMessageId("message:restart-continuation:run")).toBe(false);
+  });
+});
+
+describe("looksLikeInterimNarration", () => {
+  it.each([
+    ["Let me check the changed files.", true],
+    ["Now let me run the tests.", true],
+    ["Let me just check the config.", true],
+    ["I'm still running the build.", true],
+    ["Let me be clear: no files were changed.", false],
+    ["Let me know if you want changes.", false],
+    ["Let me take a moment to clarify: no files were changed.", false],
+    ["No files were changed.", false],
+  ])("%j is narration: %s", (text, expected) => {
+    expect(looksLikeInterimNarration(text)).toBe(expected);
   });
 });

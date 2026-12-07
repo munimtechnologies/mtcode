@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { containsChangeRequestUrl, isSshRemoteUrl } from "./sourceControl.ts";
+import {
+  containsChangeRequestUrl,
+  isSshRemoteUrl,
+  userlessScpRemoteHost,
+} from "./sourceControl.ts";
 
 describe("containsChangeRequestUrl", () => {
   it.each([
@@ -46,9 +50,11 @@ describe("isSshRemoteUrl", () => {
     "C:repo.git",
     "ssh.dev.azure.com :v3/Org/MyProject/MyRepo",
     "-oProxyCommand=x@github.com:owner/repo.git",
+    "-oProxyCommand=x:owner/repo.git",
     "@github.com:owner/repo.git",
     ".\\dir@github.com:owner/repo",
   ])("does not read %s as SSH", (remoteUrl) => {
     expect(isSshRemoteUrl(remoteUrl)).toBe(false);
+    expect(userlessScpRemoteHost(remoteUrl)).toBeNull();
   });
 });

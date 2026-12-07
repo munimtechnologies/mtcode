@@ -6,6 +6,7 @@ import type {
   DesktopPreviewRecordingInputEvent,
   PreviewAnnotationPayload,
   PreviewAnnotationRect,
+  PreviewForwardedShortcut,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
@@ -373,6 +374,7 @@ const makeTestPreviewWebContents = (
 
 const makeStillImage = (pixels = "fresh-png") => ({
   toPNG: () => Buffer.from(pixels),
+  toBitmap: () => Buffer.alloc(0),
   toJPEG: () => Buffer.from(pixels),
   getSize: () => ({ width: 100, height: 80 }),
 });
@@ -679,13 +681,9 @@ describe("PreviewManager", () => {
         yield* fs.writeFileString(sources[0]!, "first download");
         yield* fs.writeFileString(sources[1]!, "second download");
         const checked = yield* Deferred.make<void>();
-        const finished = makeChangeSignal();
+        const copies: Effect.Effect<void>[] = [];
         let probes = 0;
-        let completions = 0;
-        using _reveal = vi.spyOn(shell, "showItemInFolder").mockImplementation(() => {
-          completions += 1;
-          finished.notify();
-        });
+        using _reveal = vi.spyOn(shell, "showItemInFolder").mockImplementation(() => {});
         const raceTarget = `${downloads}/${existing ? "report (1).txt" : "report.txt"}`;
         const exists = (target: string) =>
           Effect.gen(function* () {
@@ -710,7 +708,10 @@ describe("PreviewManager", () => {
                 loadFailed: () => {},
                 humanStartedDownload: () => true,
                 agentLedPage: () => false,
-                placeDownload: () => true,
+                placeDownload: (_source, item, copy) => {
+                  if (copy) copies.push(copy(item.getSavePath(), item.getFilename()));
+                  return true;
+                },
               }),
               Layer.mock(PreviewPasskeys.PreviewPasskeys)({
                 bridgeEnabled: false,
@@ -726,7 +727,6 @@ describe("PreviewManager", () => {
         const listener = previewSession.on.mock.calls[0]![1] as (
           event: unknown,
           item: {
-            once: (event: string, done: (event: unknown, state: string) => void) => void;
             getFilename: () => string;
             getSavePath: () => string;
           },
@@ -736,14 +736,14 @@ describe("PreviewManager", () => {
           listener(
             {},
             {
-              once: (_event, done) => done({}, "completed"),
               getFilename: () => "report.txt",
               getSavePath: () => source,
             },
             {},
           );
         }
-        yield* finished.until(() => completions === 2);
+        expect(copies).toHaveLength(sources.length);
+        yield* Effect.all(copies, { concurrency: "unbounded", discard: true });
         const names = yield* fs.readDirectory(downloads);
         expect(names.toSorted()).toEqual(
           existing
@@ -964,6 +964,52 @@ describe("PreviewManager", () => {
           ["preview:thumb-press", "up", 5, 5, 4],
         ]);
       }),
+    ),
+  );
+
+  effectIt.effect.each([
+    [null, "sidebar.toggle"],
+    ["shift+İ", "rightPanel.toggle"],
+    ["shift+'", "rightPanel.toggle"],
+  ] as const)("forwards Turkish Q Shift+i with competing shortcut %s", ([competing, expected]) =>
+    withManager(
+      (manager) =>
+        Effect.gen(function* () {
+          const preview = makeFaviconWebContents();
+          const send = vi.fn();
+          Object.assign(preview.webContents, {
+            hostWebContents: { isDestroyed: () => false, send },
+          });
+          fromId.mockReturnValue(preview.webContents);
+          yield* manager.createTab("tab_dotted_i");
+          yield* manager.registerWebview("tab_dotted_i", 42);
+          const shortcuts: PreviewForwardedShortcut[] = [
+            { shortcut: parseKeybindingShortcut("shift+i")!, command: "sidebar.toggle" },
+          ];
+          if (competing) {
+            shortcuts.push({
+              shortcut: parseKeybindingShortcut(competing)!,
+              command: "rightPanel.toggle",
+            });
+          }
+          yield* manager.setForwardedShortcuts(shortcuts);
+          const preventDefault = vi.fn();
+          preview.listeners.get("before-input-event")!(
+            { preventDefault } as never,
+            {
+              type: "keyDown",
+              key: "İ",
+              code: "Quote",
+              shift: true,
+              alt: false,
+              control: false,
+              meta: false,
+            } as never,
+          );
+          expect(send).toHaveBeenCalledExactlyOnceWith("desktop:menu-action", expected);
+          expect(preventDefault).toHaveBeenCalledOnce();
+        }),
+      "linux",
     ),
   );
 
@@ -2098,6 +2144,7 @@ describe("PreviewManager", () => {
         const secondPng = Buffer.from("second-preview-png");
         const pngImage = (png: Buffer) => ({
           toPNG: () => png,
+          toBitmap: () => Buffer.alloc(0),
           toJPEG: () => png,
           getSize: () => ({ width: 1280, height: 720 }),
         });
@@ -2566,6 +2613,7 @@ describe("PreviewManager", () => {
       );
       const capturePage = vi.fn(async () => ({
         toPNG: () => Buffer.from("png"),
+        toBitmap: () => Buffer.alloc(0),
         toJPEG: () => Buffer.from("jpeg"),
         getSize: () => ({ width: 100, height: 80 }),
       }));
@@ -2898,6 +2946,7 @@ describe("PreviewManager", () => {
       Effect.gen(function* () {
         const image = {
           toPNG: () => Buffer.from("stale-png"),
+          toBitmap: () => Buffer.alloc(0),
           toJPEG: () => Buffer.from("stale-jpeg"),
           getSize: () => ({ width: 100, height: 80 }),
         };
@@ -3616,6 +3665,7 @@ describe("PreviewManager", () => {
         const guest = {
           ...makeTestPreviewWebContents(async () => ({
             toPNG: () => Buffer.from("unused"),
+            toBitmap: () => Buffer.alloc(0),
             toJPEG: () => Buffer.from("unused"),
             getSize: () => ({ width: 1, height: 1 }),
           })),
@@ -3676,6 +3726,7 @@ describe("PreviewManager", () => {
       Effect.gen(function* () {
         const picked = new Map<number, (event: unknown, ...args: unknown[]) => void>();
         const capturePage = vi.fn(async () => ({
+          toBitmap: () => Buffer.alloc(0),
           toJPEG: () => Buffer.from("annotation"),
           toDataURL: () => "data:image/png;base64,YW5ub3RhdGlvbg==",
           getSize: () => ({ width: 10, height: 10 }),
@@ -3771,6 +3822,7 @@ describe("PreviewManager", () => {
             isEmpty: () => emptyImage === "viewport",
             getSize: () =>
               emptyImage === "viewport" ? { width: 0, height: 0 } : { width: 2000, height: 1200 },
+            toBitmap: () => Buffer.alloc(0),
             toJPEG: () => Buffer.from("unused"),
             toDataURL: () => (emptyImage === "viewport" ? "data:," : "data:image/png;base64,full"),
             crop,

@@ -1,9 +1,9 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { useParams } from "@tanstack/react-router";
 import { useMemo } from "react";
 
-import { hasUnseenCompletion } from "~/components/Sidebar.logic";
 import { useThreadShells } from "~/state/entities";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
 import { useUiStateStore } from "~/uiStateStore";

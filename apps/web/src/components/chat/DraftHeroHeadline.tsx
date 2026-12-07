@@ -16,6 +16,7 @@ import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { moveDraftToProject } from "~/lib/moveDraftToProject";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useScratchProject } from "~/hooks/useScratchProject";
+import { useClientSettings } from "~/hooks/useSettings";
 import { isTriagePrompt } from "@t3tools/shared/triagePrompt";
 import { isComputerHomeWorkspace } from "~/lib/chatThreadActions";
 import { resolveNewThreadRuntimeMode } from "@t3tools/shared/serverSettings";
@@ -23,6 +24,8 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   groupIconFallbacks,
   pickableProjectGroups,
+  resolveProjectDisplayTitle,
+  selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import { resolveDefaultProviderModelSelection } from "~/providerInstances";
 import {
@@ -76,6 +79,7 @@ export function DraftHeroHeadline({
 }: DraftHeroHeadlineProps) {
   const gt = useGT();
   const projects = useProjects();
+  const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const serverConfigs = useServerConfigs();
   const providersByEnvironment = useEnvironmentProviders();
   const { environments } = useEnvironments();
@@ -141,9 +145,12 @@ export function DraftHeroHeadline({
     activeProject?.workspaceRoot,
     activeEnvironment?.serverConfig?.environment.homeDirectory,
   );
-  const activeProjectDisplayName = isComputerHome
-    ? (activeEnvironment?.label ?? activeProjectTitle)
+  const resolvedProjectTitle = activeProject
+    ? resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
     : activeProjectTitle;
+  const activeProjectDisplayName = isComputerHome
+    ? (activeEnvironment?.label ?? resolvedProjectTitle)
+    : resolvedProjectTitle;
   const hasResolvedProject = activeProjectTitle !== null;
   const canChooseProject = projectPickerEntries.length > 0;
   const shouldShowProjectMenu = canChooseProject;
@@ -208,8 +215,7 @@ export function DraftHeroHeadline({
     const draftStore = useComposerDraftStore.getState();
     const runtimeMode = draftStore.getComposerDraft(draftId)?.runtimeMode ?? null;
     if (!moveDraftToProject(draftId, project)) {
-      void openProjectDraft(scopeProjectRef(project.environmentId, project.id));
-      return;
+      return openProjectDraft(scopeProjectRef(project.environmentId, project.id));
     }
     // MT Code: a moved draft keeps a runtime mode the user picked; an implicit one takes the
     // runtime default of the provider it now starts with.
@@ -248,7 +254,7 @@ export function DraftHeroHeadline({
       return false;
     }
     pendingScratchRef.current = null;
-    selectProject(project);
+    await selectProject(project);
     return true;
   };
 
@@ -279,7 +285,7 @@ export function DraftHeroHeadline({
         if (!entry || item.value === activeProjectKey) {
           return;
         }
-        selectProject(entry.targetProject);
+        void selectProject(entry.targetProject);
       }}
     >
       <Tooltip>
@@ -374,7 +380,7 @@ export function DraftHeroHeadline({
       onClick={openAddProject}
       className="pointer-events-auto inline min-w-0 max-w-full cursor-pointer border-muted-foreground/35 border-b border-dotted text-muted-foreground/60 transition-colors hover:border-muted-foreground/60 hover:text-muted-foreground/80 focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      <DraftProjectName value={activeProjectTitle ?? gt`Add a project`} singleLine />
+      <DraftProjectName value={resolvedProjectTitle ?? gt`Add a project`} singleLine />
     </button>
   );
 
