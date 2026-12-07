@@ -237,4 +237,103 @@ describe("local sky lifecycle", () => {
       status: expect.stringContaining("unavailable"),
     });
   });
+
+  describe("following this device", () => {
+    const isLookup = (url: unknown) => /ipwho\.is|geojs\.io|ipinfo\.io/.test(String(url));
+    const lookups = () => fetchMock.mock.calls.filter(([url]) => isLookup(url)).length;
+    const lookupAnswer = (place: { latitude: number; longitude: number; city: string }) => ({
+      ok: true,
+      json: async () => ({ success: true, ...place }),
+    });
+
+    it("rechecks every hour and moves the sky only on a real move", async () => {
+      const place = { latitude: 40.42, longitude: -86.9, city: "West Lafayette" };
+      fetchMock.mockImplementation(async (url: unknown) =>
+        isLookup(url) ? lookupAnswer(place) : response(),
+      );
+      const store = await start();
+      store.setSkyLocation({
+        latitude: 40.42,
+        longitude: -86.9,
+        name: "West Lafayette",
+        followDevice: true,
+        locatedAt: new Date("2026-09-20T18:00Z").getTime(),
+      });
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(lookups()).toBe(0);
+      // A few kilometres of IP-lookup wander keeps the place and its forecast.
+      place.latitude = 40.44;
+      place.city = "Lafayette";
+      await vi.advanceTimersByTimeAsync(31 * 60_000);
+      expect(lookups()).toBe(1);
+      expect(hook.read!()).toMatchObject({ location: { name: "West Lafayette" }, ready: true });
+      // Travelling moves the sky.
+      Object.assign(place, { latitude: 41.88, longitude: -87.63, city: "Chicago" });
+      await vi.advanceTimersByTimeAsync(61 * 60_000);
+      expect(lookups()).toBe(2);
+      expect(hook.read!()).toMatchObject({
+        location: { name: "Chicago", latitude: 41.88, longitude: -87.63, followDevice: true },
+      });
+      expect(JSON.parse(saved.get("mt-code.sky-location.v1")!)).toMatchObject({ name: "Chicago" });
+    });
+
+    it("keeps the old place when a recheck fails, and tries again later", async () => {
+      fetchMock.mockImplementation(async (url: unknown) =>
+        isLookup(url) ? { ok: false, json: async () => ({}) } : response(),
+      );
+      const store = await start();
+      store.setSkyLocation({
+        ...location,
+        followDevice: true,
+        locatedAt: new Date("2026-09-20T16:00Z").getTime(),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      // Each attempt asks all three lookup services.
+      expect(lookups()).toBe(3);
+      expect(hook.read!()).toMatchObject({ location: { name: "Test city" }, ready: true });
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(lookups()).toBe(3);
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      expect(lookups()).toBe(6);
+    });
+
+    it("keeps a picked city put", async () => {
+      const store = await start();
+      store.setSkyLocation({ ...location, followDevice: false });
+      await vi.advanceTimersByTimeAsync(3 * 3_600_000);
+      expect(lookups()).toBe(0);
+    });
+
+    it("follows a place saved by Use my location before following existed", async () => {
+      saved.set(
+        "mt-code.sky-location.v1",
+        JSON.stringify({ latitude: 40.42, longitude: -86.9, name: "West Lafayette" }),
+      );
+      fetchMock.mockImplementation(async (url: unknown) =>
+        isLookup(url)
+          ? lookupAnswer({ latitude: 41.88, longitude: -87.63, city: "Chicago" })
+          : response(),
+      );
+      await start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(hook.read!()).toMatchObject({ location: { name: "Chicago", followDevice: true } });
+    });
+
+    it("leaves an older city search alone", async () => {
+      saved.set(
+        "mt-code.sky-location.v1",
+        JSON.stringify({
+          latitude: 40.42,
+          longitude: -86.88,
+          name: "Lafayette, Indiana, United States",
+        }),
+      );
+      await start();
+      await vi.advanceTimersByTimeAsync(2 * 3_600_000);
+      expect(lookups()).toBe(0);
+      expect((hook.read!() as { location: { followDevice?: boolean } }).location.followDevice).toBe(
+        undefined,
+      );
+    });
+  });
 });

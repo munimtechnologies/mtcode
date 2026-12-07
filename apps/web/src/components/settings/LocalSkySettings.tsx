@@ -1,73 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { locateDevice } from "../../artwork/deviceLocation";
 import { setSkyLocation, useLocalSky, type SkyLocation } from "../../artwork/localSky";
 import { Button } from "../ui/button";
-
-/** Coordinates from a provider's payload, or null when it did not supply any. */
-function toSkyLocation(
-  latitude: unknown,
-  longitude: unknown,
-  parts: ReadonlyArray<unknown>,
-): SkyLocation | null {
-  const lat = typeof latitude === "string" ? Number(latitude) : latitude;
-  const lon = typeof longitude === "string" ? Number(longitude) : longitude;
-  if (typeof lat !== "number" || !Number.isFinite(lat) || Math.abs(lat) > 90) return null;
-  if (typeof lon !== "number" || !Number.isFinite(lon) || Math.abs(lon) > 180) return null;
-  const name = parts.find(
-    (part): part is string => typeof part === "string" && part.trim().length > 0,
-  );
-  return { latitude: lat, longitude: lon, name: name?.trim() ?? "Approximate location" };
-}
-
-/** Keyless, CORS-enabled IP geolocation, in the order they are tried. */
-export const NETWORK_LOCATION_PROVIDERS: ReadonlyArray<{
-  readonly url: string;
-  readonly parse: (body: unknown) => SkyLocation | null;
-}> = [
-  {
-    url: "https://ipwho.is/",
-    parse: (body) => {
-      const data = body as {
-        latitude?: unknown;
-        longitude?: unknown;
-        city?: unknown;
-        region?: unknown;
-        country?: unknown;
-        success?: unknown;
-      };
-      if (data?.success === false) return null;
-      return toSkyLocation(data?.latitude, data?.longitude, [
-        data?.city,
-        data?.region,
-        data?.country,
-      ]);
-    },
-  },
-  {
-    url: "https://get.geojs.io/v1/ip/geo.json",
-    parse: (body) => {
-      const data = body as {
-        latitude?: unknown;
-        longitude?: unknown;
-        city?: unknown;
-        region?: unknown;
-        country?: unknown;
-      };
-      return toSkyLocation(data?.latitude, data?.longitude, [
-        data?.city,
-        data?.region,
-        data?.country,
-      ]);
-    },
-  },
-  {
-    url: "https://ipinfo.io/json",
-    parse: (body) => {
-      const data = body as { loc?: unknown; city?: unknown; region?: unknown; country?: unknown };
-      const [latitude, longitude] = typeof data?.loc === "string" ? data.loc.split(",") : [];
-      return toSkyLocation(latitude, longitude, [data?.city, data?.region, data?.country]);
-    },
-  },
-];
 
 export function LocalSkySettings() {
   const sky = useLocalSky(true);
@@ -132,77 +66,21 @@ export function LocalSkySettings() {
     }
   };
 
-  /**
-   * Approximate location from the IP address, for when the device's own
-   * location service is unavailable or refused. City-level is all this
-   * artwork needs: it decides which sky to paint, not where you are.
-   *
-   * Several providers, tried in order, because the free tiers here are
-   * rate-limited per address and a single one goes silent without warning --
-   * the first attempt at this shipped with one and it was already returning
-   * 429 for a home connection.
-   */
-  const locateByNetwork = async (): Promise<SkyLocation | null> => {
-    const controller = new AbortController();
-    pending.current = controller;
-    const timeout = setTimeout(() => controller.abort(), 12_000);
-    try {
-      for (const provider of NETWORK_LOCATION_PROVIDERS) {
-        if (controller.signal.aborted) return null;
-        try {
-          const response = await fetch(provider.url, {
-            signal: controller.signal,
-            credentials: "omit",
-            referrerPolicy: "no-referrer",
-          });
-          // A rate-limited provider answers 429 with a JSON body, so status is
-          // what separates "no answer" from "an answer with no coordinates".
-          if (!response.ok) continue;
-          const place = provider.parse(await response.json());
-          if (place !== null) return place;
-        } catch {
-          // Network error or malformed body: try the next provider.
-        }
-      }
-      return null;
-    } finally {
-      clearTimeout(timeout);
-    }
-  };
-
   const locate = async () => {
     if (busy) return;
     setBusy(true);
     setMessage(null);
-    // The device's own service first: it is the more accurate answer and the
-    // one that needs no third party. Everything else falls back to the IP,
-    // which is the difference between the button working and not -- Linux
-    // desktops, machines with location services off, and a browser where the
-    // prompt was dismissed all land here.
-    const fromDevice = await new Promise<SkyLocation | null>((resolve) => {
-      if (!navigator.geolocation) {
-        resolve(null);
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (position) =>
-          resolve({
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            name: "Current location",
-          }),
-        () => resolve(null),
-        { enableHighAccuracy: false, timeout: 10_000, maximumAge: 30 * 60_000 },
-      );
-    });
-    const place = fromDevice ?? (await locateByNetwork());
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const place = await locateDevice({ interactive: true, signal: controller.signal });
     if (!mounted.current) return;
     setBusy(false);
     if (place === null) {
       setMessage("Could not work out where you are. Search for your city instead.");
       return;
     }
-    setSkyLocation(place);
+    setSkyLocation({ ...place, followDevice: true, locatedAt: Date.now() });
     setResults([]);
   };
 
@@ -210,7 +88,8 @@ export function LocalSkySettings() {
     <div className="w-full max-w-sm space-y-2 text-left text-xs">
       <p className="text-muted-foreground">
         Use a city or this device’s location — and if the device will not say, its network address
-        is looked up instead. Approximate coordinates are sent to Open-Meteo for weather (MET
+        is looked up instead. Your location is checked again every hour, so the sky follows you; a
+        city you pick stays put. Approximate coordinates are sent to Open-Meteo for weather (MET
         Norway, then wttr.in, if it does not answer), and saved only on this device.
       </p>
       <div className="flex gap-2">
@@ -245,7 +124,7 @@ export function LocalSkySettings() {
           variant="ghost"
           className="h-auto w-full justify-start whitespace-normal text-left"
           onClick={() => {
-            setSkyLocation(place);
+            setSkyLocation({ ...place, followDevice: false });
             setResults([]);
             setMessage(null);
           }}
@@ -278,7 +157,8 @@ export function LocalSkySettings() {
         ) : null}
       </div>
       <p role="status" className="text-muted-foreground">
-        {message ?? `${sky.location ? `${sky.location.name}. ` : ""}${sky.status}`}
+        {message ??
+          `${sky.location ? `${sky.location.name}${sky.location.followDevice ? " (follows this device)" : ""}. ` : ""}${sky.status}`}
       </p>
       <a
         href={sky.source?.site ?? "https://open-meteo.com/"}

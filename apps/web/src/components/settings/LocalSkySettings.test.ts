@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { NETWORK_LOCATION_PROVIDERS } from "./LocalSkySettings";
+import { NETWORK_LOCATION_PROVIDERS } from "../../artwork/deviceLocation";
 
 const [ipwho, geojs, ipinfo] = NETWORK_LOCATION_PROVIDERS;
 
