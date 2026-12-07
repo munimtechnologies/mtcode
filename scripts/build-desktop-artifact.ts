@@ -1103,7 +1103,9 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
 
 // Above upstream's 80: MT Code packages fork-only resources, and the prepared server
 // bytecode cache (#28572) added 3 more files to the 0.1.47 build (87).
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 140;
+// The server compile cache adds one file per loaded server chunk (75 in 0.1.70,
+// after upstream split forge and issue tracker drivers into lazy chunks).
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 180;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
