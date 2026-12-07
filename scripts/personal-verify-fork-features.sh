@@ -152,7 +152,7 @@ require apps/server/src/desktopControl/desktopMcpBinary.ts "packagedDesktopMcpCa
 # --- Sidebar linked-PR badge (upstream #4755/#8160 wiring, restored 2026-09-02) ---
 # Rows read the linked PR from the host and hold merged/closed state in the
 # parent atom; a merge dropped this once and left the sidebar blind to links.
-require apps/web/src/components/sidebar/SidebarThreadRow.tsx "useLinkedThreadPullRequest(" "sidebar rows read linked PR status"
+require apps/web/src/components/sidebar/SidebarThreadRow.tsx "useLinkedThreadPullRequestWithSupport(" "sidebar rows read linked PR status"
 # Upstream #10101 (223ff4490) moved PR linking to the server, deleting the
 # client-side ThreadChangeRequestSnapshot atom this used to check. The badge
 # itself is the fork feature, so the check now follows it to its new source.
@@ -201,7 +201,7 @@ require apps/server/src/ws.ts "clientAnalyticsProps," "client analytics props pa
 # Upstream gates the release-notes popover/tooltip to nightly; MT Code ships a
 # single latest track with fullChangelog on, so the gate must stay removed.
 require apps/web/src/components/sidebar/SidebarUpdatePill.tsx 'showUpdateDetails && (state?.releaseNotes.length ?? 0) > 0' "release-notes popover not gated to nightly"
-require apps/web/src/components/sidebar/SidebarUpdateReleaseNotes.tsx 'if (state.releaseNotes.length === 0) {' "release-notes body not gated to nightly"
+require apps/web/src/components/sidebar/SidebarUpdatePill.tsx 'return showUpdateDetails && (state?.releaseNotes.length ?? 0) > 0;' "release-notes body not gated to nightly"
 
 # --- Desktop auto-download / auto-install (personal fork) ---
 # The 2026-09-01 sync silently broke auto-install when upstream turned
