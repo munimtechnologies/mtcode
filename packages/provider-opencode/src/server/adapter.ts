@@ -10,7 +10,7 @@ import type {
   ToolPart,
 } from "@opencode-ai/sdk/v2";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
+import { getModelSelectionStringOptionValue, trimMessageText } from "@t3tools/shared/model";
 import { causeErrorTag } from "@t3tools/shared/observability";
 import {
   type AgentFeedbackMode,
@@ -368,7 +368,7 @@ export function advanceOpenCodePromptAdmission(
   return "release";
 }
 
-export function cancelOpenCodePromptAdmission(
+function cancelOpenCodePromptAdmission(
   admission: Pick<ActiveOpenCodeTurn, "admissionGeneration" | "admissionPending">,
   nextGeneration: number,
 ): void {
@@ -376,26 +376,26 @@ export function cancelOpenCodePromptAdmission(
   admission.admissionPending = false;
 }
 
-export const reconcileOpenCodePromptAdmissionStatus = Effect.fn(
-  "reconcileOpenCodePromptAdmissionStatus",
-)(function* (
-  admission: Pick<ActiveOpenCodeTurn, "admissionGeneration" | "admissionPending">,
-  generation: number,
-  readStatus: Effect.Effect<"busy" | "idle" | "unknown">,
-) {
-  if (admission.admissionGeneration !== generation || !admission.admissionPending) {
-    return "stale" as const;
-  }
-  const status = yield* readStatus.pipe(
-    Effect.timeoutOption("10 seconds"),
-    Effect.map(Option.getOrElse(() => "unknown" as const)),
-  );
-  if (admission.admissionGeneration !== generation || !admission.admissionPending) {
-    return "stale" as const;
-  }
-  if (status !== "unknown") admission.admissionPending = false;
-  return status;
-});
+const reconcileOpenCodePromptAdmissionStatus = Effect.fn("reconcileOpenCodePromptAdmissionStatus")(
+  function* (
+    admission: Pick<ActiveOpenCodeTurn, "admissionGeneration" | "admissionPending">,
+    generation: number,
+    readStatus: Effect.Effect<"busy" | "idle" | "unknown">,
+  ) {
+    if (admission.admissionGeneration !== generation || !admission.admissionPending) {
+      return "stale" as const;
+    }
+    const status = yield* readStatus.pipe(
+      Effect.timeoutOption("10 seconds"),
+      Effect.map(Option.getOrElse(() => "unknown" as const)),
+    );
+    if (admission.admissionGeneration !== generation || !admission.admissionPending) {
+      return "stale" as const;
+    }
+    if (status !== "unknown") admission.admissionPending = false;
+    return status;
+  },
+);
 
 interface OpenCodeSubagentContext {
   readonly nativeItemId: string;
@@ -3573,12 +3573,14 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
           turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
         ) {
           if (turnInput.resume) return [];
-          const text = (yield* providerMessageTextWithAttachmentPaths({
-            text: turnInput.message.text,
-            attachments: turnInput.message.attachments,
-            resolveAttachmentPath: host.resolveAttachmentPath,
-            resolveExtractedTextPath: host.resolveExtractedTextPath,
-          })).trim();
+          const text = trimMessageText(
+            yield* providerMessageTextWithAttachmentPaths({
+              text: turnInput.message.text,
+              attachments: turnInput.message.attachments,
+              resolveAttachmentPath: host.resolveAttachmentPath,
+              resolveExtractedTextPath: host.resolveExtractedTextPath,
+            }),
+          );
           const files = yield* OpenCodeRuntime.toOpenCodeFileParts({
             attachments: turnInput.message.attachments,
             resolveAttachmentPath: host.resolveAttachmentPath,
@@ -4229,12 +4231,14 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                   `OpenCode model '${turn.modelSelection.model}' must use provider/model format`,
                 );
               }
-              const text = (yield* providerMessageTextWithAttachmentPaths({
-                text: steerInput.message.text,
-                attachments: steerInput.message.attachments,
-                resolveAttachmentPath: host.resolveAttachmentPath,
-                resolveExtractedTextPath: host.resolveExtractedTextPath,
-              })).trim();
+              const text = trimMessageText(
+                yield* providerMessageTextWithAttachmentPaths({
+                  text: steerInput.message.text,
+                  attachments: steerInput.message.attachments,
+                  resolveAttachmentPath: host.resolveAttachmentPath,
+                  resolveExtractedTextPath: host.resolveExtractedTextPath,
+                }),
+              );
               if (state.activeTurn !== turn || turn.interrupted || turn.finalized) {
                 return yield* protocolError(
                   `OpenCode turn ${steerInput.providerTurnId} is not active`,

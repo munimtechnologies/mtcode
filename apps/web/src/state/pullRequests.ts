@@ -981,8 +981,15 @@ export function usePullRequestTurnRefreshes(
   ).values.map(([target, count]) => [target.environmentId, count] as const);
 }
 
-export function usePullRequestTurnRefresh(environmentId: EnvironmentId): number | null {
-  const result = useAtomValue(pullRequestEnvironment.refreshes({ environmentId, input: {} }));
+export function usePullRequestTurnRefresh(
+  environmentId: EnvironmentId,
+  reference?: PullRequestRef | undefined,
+): number | null {
+  const result = useAtomValue(
+    reference === undefined
+      ? pullRequestEnvironment.refreshes({ environmentId, input: {} })
+      : pullRequestEnvironment.refreshesForRef({ environmentId, input: reference }),
+  );
   return AsyncResult.getOrElse(result, () => null);
 }
 

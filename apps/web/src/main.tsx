@@ -8,6 +8,7 @@ import { trackKeyboardLayout } from "./keyboardLayout";
 import { ConnectProvidersRoot, useConnectProviders } from "./cloud/connectProviderContext";
 import { providerHasRelay } from "./cloud/connectProviders";
 import { hasClerkPublicConfig } from "./cloud/publicConfig";
+import { isElectron } from "./env";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
 import { whenLocaleReady } from "./i18n/runtime";
@@ -60,12 +61,22 @@ const clerkGateModule =
     ? import("./components/clerk/ConnectClerkGate")
     : null;
 
+const initialRouteLoad = router.load();
+if (isElectron) {
+  // Preload the /_chat route chunk while Electron's root auth check waits on the local server.
+  const chatRoute = router.routesById["/_chat"];
+  const { matchedRoutes } = router.getMatchedRoutes(router.state.location.pathname);
+  if (matchedRoutes.includes(chatRoute)) {
+    void router.loadRouteChunk(chatRoute)?.catch(() => undefined);
+  }
+}
+
 // React's first commit clears the #root boot splash, so resolve the Clerk gate and the
 // initial route chunks first; the splash then holds until real UI paints.
 export const startup = Promise.all([
   clerkGateModule,
   // Chained so settings have usually hydrated; English resolves without a chunk load.
-  router.load().then(whenLocaleReady),
+  initialRouteLoad.then(whenLocaleReady),
 ])
   .then(() => {
     // A route chunk failure still resolves router.load(): the error is parked in

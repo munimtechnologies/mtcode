@@ -39,6 +39,7 @@ import { m } from "../i18n/messages";
 export type { EnvironmentUsageOption } from "./usageEnvironmentScope";
 
 export interface EnvironmentUsageStatus extends EnvironmentUsageOption {
+  readonly pinned: boolean;
   readonly isPending: boolean;
   readonly canReadDiagnostics: boolean;
   /** Agents still waiting for a usage access answer that this session may save. */
@@ -70,6 +71,7 @@ const usageByWindowAtom = Atom.family((key: string) =>
     const options = Array.from(presentations, ([environmentId, presentation]) => ({
       environmentId,
       label: presentation.entry.target.label,
+      pinned: presentation.entry.pinned === true,
       phase: presentation.connection.phase,
     }));
 

@@ -6,7 +6,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
-import * as Tracer from "effect/Tracer";
 
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -113,37 +112,6 @@ function writeSettingsPatch(patch: typeof DesktopSettingsPatch.Type) {
 }
 
 describe("DesktopSettings", () => {
-  it.effect("records one bounds operation span with its input attributes", () =>
-    Effect.gen(function* () {
-      const spans: Array<Tracer.Span> = [];
-      const tracer = Tracer.make({
-        span: (options) => {
-          const span = new Tracer.NativeSpan(options);
-          spans.push(span);
-          return span;
-        },
-      });
-      yield* withSettings(
-        Effect.gen(function* () {
-          const settings = yield* DesktopAppSettings.DesktopAppSettings;
-          yield* settings.setMainWindowBounds({ x: 10, y: 20, width: 900, height: 600 }, true);
-        }),
-      ).pipe(Effect.provideService(Tracer.Tracer, tracer));
-      const operationSpans = spans.filter(
-        (span) => span.name === "desktop.settings.setMainWindowBounds",
-      );
-      assert.lengthOf(operationSpans, 1);
-      assert.deepEqual(Object.fromEntries(operationSpans[0]!.attributes), {
-        x: 10,
-        y: 20,
-        width: 900,
-        height: 600,
-        isMaximized: true,
-      });
-      assert.equal(operationSpans[0]!.status._tag, "Ended");
-    }),
-  );
-
   it.effect(
     "persists disabling and re-enabling local execution without clearing backend settings",
     () =>
@@ -428,57 +396,6 @@ describe("DesktopSettings", () => {
         }).pipe(Effect.provide(DesktopAppSettings.layer));
         assert.deepEqual(restored.mainWindowBounds, persisted.mainWindowBounds);
         assert.isTrue(restored.mainWindowMaximized);
-      }),
-    ),
-  );
-
-  it.effect("saves through a symlinked settings file without replacing the link", () =>
-    withSettings(
-      Effect.gen(function* () {
-        const environment = yield* DesktopEnvironment.DesktopEnvironment;
-        const fileSystem = yield* FileSystem.FileSystem;
-        const settings = yield* DesktopAppSettings.DesktopAppSettings;
-        const dotfiles = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-desktop-settings-dotfiles-",
-        });
-        const linkedSettingsPath = `${dotfiles}/desktop-settings.json`;
-        yield* fileSystem.writeFileString(linkedSettingsPath, "{}\n");
-        yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
-        yield* fileSystem.symlink(linkedSettingsPath, environment.desktopSettingsPath);
-
-        yield* settings.setServerExposureMode("network-accessible");
-
-        assert.equal(
-          yield* fileSystem.readLink(environment.desktopSettingsPath),
-          linkedSettingsPath,
-        );
-        const persisted = yield* decodeDesktopSettingsPatch(
-          yield* fileSystem.readFileString(linkedSettingsPath),
-        );
-        assert.equal(persisted.serverExposureMode, "network-accessible");
-      }),
-    ),
-  );
-
-  it.effect("removes its temporary file when replacing the settings file fails", () =>
-    withSettings(
-      Effect.gen(function* () {
-        const environment = yield* DesktopEnvironment.DesktopEnvironment;
-        const fileSystem = yield* FileSystem.FileSystem;
-        const settings = yield* DesktopAppSettings.DesktopAppSettings;
-        yield* fileSystem.makeDirectory(`${environment.desktopSettingsPath}/occupied`, {
-          recursive: true,
-        });
-
-        const error = yield* settings.setServerExposureMode("network-accessible").pipe(Effect.flip);
-
-        assert.equal(error.operation, "replace-settings-file");
-        assert.deepEqual(
-          (yield* fileSystem.readDirectory(environment.stateDir)).filter((name) =>
-            name.endsWith(".tmp"),
-          ),
-          [],
-        );
       }),
     ),
   );

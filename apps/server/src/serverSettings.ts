@@ -227,6 +227,38 @@ function migrateProviderDisplayNames(settings: ServerSettings): ServerSettings {
   return { ...settings, providerInstances, providerDisplayNamesMigrated: true };
 }
 
+// MT Code renamed environments through `environmentLabel` before upstream added
+// `environmentName`, which is now the only stored name. A patch that still sends the
+// legacy field renames through `environmentName`, and outgoing settings mirror the name
+// into `environmentLabel` so the fork's clients read back what they wrote.
+export function foldEnvironmentLabelPatch(patch: ServerSettingsPatch): ServerSettingsPatch {
+  if (patch.environmentLabel === undefined) return patch;
+  const { environmentLabel, ...rest } = patch;
+  return {
+    ...rest,
+    environmentName: patch.environmentName ?? environmentLabel,
+    environmentLabel: "",
+  };
+}
+
+function mirrorEnvironmentLabel(settings: ServerSettings): ServerSettings {
+  return settings.environmentLabel === settings.environmentName
+    ? settings
+    : { ...settings, environmentLabel: settings.environmentName };
+}
+
+// Carry an existing legacy rename over so the upstream dialog and CLI see it.
+function migrateEnvironmentLabel(settings: ServerSettings): ServerSettings {
+  const legacyLabel = settings.environmentLabel.trim();
+  if (legacyLabel === "") return settings;
+  return {
+    ...settings,
+    environmentLabel: "",
+    environmentName:
+      settings.environmentName.trim() === "" ? legacyLabel : settings.environmentName,
+  };
+}
+
 const normalizeServerSettings = (
   settings: ServerSettings,
   path: Path.Path,
@@ -495,9 +527,13 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     },
     path,
   );
-  const currentSettingsRef = yield* Ref.make<ServerSettings>(initialSettings);
+  const currentSettingsRef = yield* Ref.make<ServerSettings>(
+    migrateEnvironmentLabel(initialSettings),
+  );
   const writeSemaphore = yield* Semaphore.make(1);
-  const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(resolveTextGenerationProvider));
+  const toEffective = (settings: ServerSettings) =>
+    mirrorEnvironmentLabel(resolveTextGenerationProvider(settings));
+  const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(toEffective));
 
   const updateTestSettings = (
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
@@ -507,7 +543,7 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
         Effect.flatMap(update),
         Effect.flatMap((settings) => normalizeServerSettings(settings, path)),
         Effect.tap((nextSettings) => Ref.set(currentSettingsRef, nextSettings)),
-        Effect.map(resolveTextGenerationProvider),
+        Effect.map(toEffective),
       ),
     );
 
@@ -518,13 +554,16 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     getSettings,
     updateSettings: (patch) =>
       updateTestSettings((currentSettings) =>
-        Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
+        Effect.succeed(applyServerSettingsPatch(currentSettings, foldEnvironmentLabelPatch(patch))),
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateTestSettings((currentSettings) =>
         Effect.gen(function* () {
           yield* ensureProviderInstanceMutationAllowed(currentSettings, mutation, "test settings");
-          const patched = applyServerSettingsPatch(currentSettings, patch);
+          const patched = applyServerSettingsPatch(
+            currentSettings,
+            foldEnvironmentLabelPatch(patch),
+          );
           return applyProviderInstanceMutation(patched, mutation);
         }),
       ),
@@ -1039,12 +1078,14 @@ const make = Effect.gen(function* () {
   } = yield* ManagedPolicy.ManagedPolicy;
   // Locks are laid over every settings value that leaves this service, never persisted.
   const toEffective = (settings: ServerSettings) =>
-    resolveTextGenerationProvider(
-      clampProviderRuntimeModeDefaults(
-        managedProviders.applyLimits(managed.applyLocks(settings)),
-        managedPolicy?.limits?.maxRuntimeMode,
+    mirrorEnvironmentLabel(
+      resolveTextGenerationProvider(
+        clampProviderRuntimeModeDefaults(
+          managedProviders.applyLimits(managed.applyLocks(settings)),
+          managedPolicy?.limits?.maxRuntimeMode,
+        ),
+        managedProviders.isDriverAllowed,
       ),
-      managedProviders.isDriverAllowed,
     );
   const writeSemaphore = yield* Semaphore.make(1);
   const cacheKey = "settings" as const;
@@ -1191,7 +1232,7 @@ const make = Effect.gen(function* () {
 
     // A file that failed to decode must stay on disk for the user to repair.
     const settingsFileTrusted = Option.isNone(parseFailure);
-    const providerHistory = yield* sql<{
+    const readProviderHistory = sql<{
       readonly providerName: string;
       readonly providerInstanceId: string | null;
     }>`
@@ -1245,7 +1286,7 @@ const make = Effect.gen(function* () {
     const restored =
       legacyProviders === undefined
         ? settings
-        : migrateLegacyProviderSettings(settings, legacyProviders, providerHistory);
+        : migrateLegacyProviderSettings(settings, legacyProviders, yield* readProviderHistory);
     // A bad directory must not take every setting down with it. Fall back to
     // the default worktrees directory, the way a malformed file falls back to
     // defaults, and leave the strict check to writes where the user sees it.
@@ -1261,9 +1302,11 @@ const make = Effect.gen(function* () {
         issue: directoryIssue,
       });
     }
-    const loaded = migrateProviderDisplayNames(
-      normalizeProviderInstances(
-        directoryIssue === null ? restored : { ...restored, worktreesDirectory: "" },
+    const loaded = migrateEnvironmentLabel(
+      migrateProviderDisplayNames(
+        normalizeProviderInstances(
+          directoryIssue === null ? restored : { ...restored, worktreesDirectory: "" },
+        ),
       ),
     );
     const folded = settingsFileTrusted
@@ -1856,21 +1899,25 @@ const make = Effect.gen(function* () {
     start,
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
-    updateSettings: (patch) =>
-      updateAndPersistSettings(patch, (current) =>
+    updateSettings: (rawPatch) => {
+      const patch = foldEnvironmentLabelPatch(rawPatch);
+      return updateAndPersistSettings(patch, (current) =>
         ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
           Effect.as(applyServerSettingsPatch(current, patch)),
         ),
-      ),
-    updateProviderInstance: (mutation, patch = {}) =>
-      updateAndPersistSettings(patch, (current) =>
+      );
+    },
+    updateProviderInstance: (mutation, rawPatch = {}) => {
+      const patch = foldEnvironmentLabelPatch(rawPatch);
+      return updateAndPersistSettings(patch, (current) =>
         Effect.gen(function* () {
           yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
           yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
           const patched = applyServerSettingsPatch(current, patch);
           return applyProviderInstanceMutation(patched, mutation);
         }),
-      ),
+      );
+    },
     updateProjectMcpServer: (projectId, name, server) =>
       updateAndPersistSettings({}, (current) =>
         Effect.succeed(setProjectMcpServer(current, projectId, name, server)),

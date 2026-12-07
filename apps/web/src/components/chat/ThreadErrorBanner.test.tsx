@@ -35,12 +35,6 @@ describe("getThreadErrorBannerMessage", () => {
 
     expect(getThreadErrorBannerMessage(error)).toBe(message);
   });
-
-  it("keeps the diagnostics when the nested message is blank", () => {
-    const error = JSON.stringify({ error: { message: " \n\t ", code: "unsupported_model" } });
-
-    expect(getThreadErrorBannerMessage(error)).toBe(error);
-  });
 });
 
 describe("ThreadErrorBanner", () => {

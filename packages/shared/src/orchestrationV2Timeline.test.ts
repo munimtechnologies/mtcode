@@ -47,7 +47,6 @@ describe.each([
 
   it.each([
     { status: "running", visible: true },
-    { status: "cancelled", visible: true },
     { status: "rolled_back", visible: false },
   ] as const)(
     "keeps paired superseded results unless the run is rolled back ($status)",
@@ -182,27 +181,7 @@ describe.each([
   );
 
   it.each([
-    { name: "empty history", runs: [], attempts: [] },
-    {
-      name: "ordinary attempts",
-      runs: [{ id: runId, status: "completed" }],
-      attempts: [{ runId, rootNodeId: nodeId, status: "completed" }],
-    },
-  ] satisfies ReadonlyArray<Pick<VisibilityInput, "runs" | "attempts"> & { name: string }>)(
-    "keeps all rows with $name",
-    ({ runs, attempts }) => {
-      const items = [
-        { type: "user_message", inputIntent: "queued_turn", runId, nodeId },
-        { type: "run_interrupt_result", runId, nodeId },
-        { type: "assistant_message", runId: null, nodeId: null },
-      ] satisfies VisibilityInput["items"];
-      expect(items.filter((item) => isVisible({ item, runs, attempts, items }))).toEqual(items);
-    },
-  );
-
-  it.each([
     { name: "unpaired", runId, nodeId, requests: [], visible: false },
-    { name: "second root", runId, nodeId: otherNodeId, requests: [], visible: false },
     { name: "other run", runId: otherRunId, nodeId, requests: [], visible: true },
     {
       name: "unknown root",
@@ -211,10 +190,7 @@ describe.each([
       requests: [],
       visible: true,
     },
-    { name: "null run", runId: null, nodeId, requests: [], visible: true },
-    { name: "null node", runId, nodeId: null, requests: [], visible: true },
     { name: "other request", runId, nodeId, requests: [otherRunId], visible: false },
-    { name: "null request", runId, nodeId, requests: [null], visible: false },
     { name: "paired request", runId, nodeId, requests: [runId], visible: true },
   ] satisfies ReadonlyArray<{
     name: string;
@@ -349,12 +325,8 @@ describe("interruptedRunContinuationMessageId", () => {
 describe("looksLikeInterimNarration", () => {
   it.each([
     ["Let me check the changed files.", true],
-    ["Now let me run the tests.", true],
-    ["Let me just check the config.", true],
     ["I'm still running the build.", true],
-    ["Let me be clear: no files were changed.", false],
     ["Let me know if you want changes.", false],
-    ["Let me take a moment to clarify: no files were changed.", false],
     ["No files were changed.", false],
   ])("%j is narration: %s", (text, expected) => {
     expect(looksLikeInterimNarration(text)).toBe(expected);

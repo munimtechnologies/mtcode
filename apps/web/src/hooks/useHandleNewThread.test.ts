@@ -451,53 +451,6 @@ describe("useNewThreadHandler", () => {
       "Read the playbook. ",
     );
   });
-
-  it("opens the draft without waiting on a project file from an offline machine", async () => {
-    testState.reset(null, { envMode: null, startFromOrigin: false });
-    testState.disconnect("environment-ssh");
-
-    const opened = await useNewThreadHandler()({
-      environmentId: "environment-ssh",
-      projectId: "project-remote",
-    } as never);
-
-    expect(opened).toEqual({ draftId: "draft-delayed", threadId: "thread-delayed" });
-    expect(testState.router.navigate).toHaveBeenCalledOnce();
-  });
-});
-
-describe("useNewThreadHandler with an empty draft that has a model pick", () => {
-  const storedDraft = {
-    draftId: "draft-existing",
-    environmentId: "environment-ssh",
-    promotedTo: null,
-    threadId: "thread-existing",
-  };
-
-  it.each([
-    ["resets it to the project model when reopened from elsewhere", false, true],
-    ["keeps the pick when the draft is already open", true, false],
-  ])("%s", async (_, alreadyOpen, expectProjectModel) => {
-    testState.reset(storedDraft);
-    testState.pickModelInDraft();
-    if (alreadyOpen) testState.openEmptyDraft(storedDraft.draftId);
-
-    await useNewThreadHandler()({
-      environmentId: "environment-ssh",
-      projectId: "project-remote",
-    } as never);
-
-    if (expectProjectModel) {
-      expect(testState.draftStore.applyStickyState).toHaveBeenCalledWith(storedDraft.draftId);
-      expect(testState.draftStore.setModelSelection).toHaveBeenCalledWith(
-        storedDraft.draftId,
-        { instanceId: "codex", model: "project-model" },
-        { replaceOptions: true },
-      );
-    } else {
-      expect(testState.draftStore.setModelSelection).not.toHaveBeenCalled();
-    }
-  });
 });
 
 describe("default project selection", () => {

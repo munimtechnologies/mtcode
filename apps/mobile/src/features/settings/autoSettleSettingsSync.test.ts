@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS, EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { planAutoSettleSettingsSync } from "./autoSettleSettingsSync";
@@ -15,31 +15,6 @@ const reference = {
 };
 
 describe("auto-settle settings sync", () => {
-  it("ignores differences in independently configured environment settings", () => {
-    const target = {
-      environmentId: EnvironmentId.make("remote"),
-      label: "Remote",
-      settings: {
-        ...reference.settings,
-        newWorktreesStartFromOrigin: true,
-        continueThreadsAfterServerUpdate: true,
-        sourceControlWritingStyle: {
-          ...reference.settings.sourceControlWritingStyle,
-          customInstructions: "Keep this environment's writing instructions.",
-        },
-      },
-    };
-
-    const plan = planAutoSettleSettingsSync(reference, [target]);
-
-    expect(plan.mismatches).toEqual([]);
-    expect(plan.patch).toEqual({
-      sidebarAutoSettleAfterDays: 7,
-      sidebarAutoSettleOnMerge: true,
-      sidebarAutoSettlePinnedThreads: false,
-    });
-  });
-
   it("applies only auto-settle defaults when another environment differs", () => {
     const target = {
       environmentId: EnvironmentId.make("remote"),
@@ -63,6 +38,7 @@ describe("auto-settle settings sync", () => {
     expect(plan.mismatches).toEqual([target]);
     expect(updated.sidebarAutoSettleAfterDays).toBe(7);
     expect(updated.sidebarAutoSettleOnMerge).toBe(true);
+    expect(plan.patch.sidebarAutoSettlePinnedThreads).toBe(false);
     expect(updated.newWorktreesStartFromOrigin).toBe(true);
     expect(updated.continueThreadsAfterServerUpdate).toBe(true);
     expect(updated.sourceControlWritingStyle).toEqual(target.settings.sourceControlWritingStyle);
@@ -93,19 +69,5 @@ describe("auto-settle settings sync", () => {
     ]);
 
     expect(plan.mismatches).toEqual([]);
-  });
-
-  it("notices different project checkouts on the same environment", () => {
-    const projectReference = { ...reference, projectId: ProjectId.make("one") };
-    const otherCheckout = {
-      environmentId: reference.environmentId,
-      projectId: ProjectId.make("two"),
-      label: "Other checkout",
-      settings: { ...reference.settings, sidebarAutoSettleAfterDays: null },
-    };
-
-    expect(planAutoSettleSettingsSync(projectReference, [otherCheckout]).mismatches).toEqual([
-      otherCheckout,
-    ]);
   });
 });

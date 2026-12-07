@@ -15,7 +15,7 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         migrationManifest.map(([id]) => id),
-        Array.from({ length: 139 }, (_, index) => index + 1),
+        Array.from({ length: 142 }, (_, index) => index + 1),
       );
     }),
   );
@@ -105,6 +105,9 @@ layer("055_OrchestrationV2", (it) => {
         [137, "RunRestartContinuationIndex"],
         [138, "PendingSettleScripts"],
         [139, "CleanMessageSearchIndex"],
+        [140, "WorkflowRunResultPreviews"],
+        [141, "DropCommandReceiptSequenceIndex"],
+        [142, "StripStoredToolOutputImageBytes"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
 
@@ -196,6 +199,9 @@ layer("055_OrchestrationV2", (it) => {
         { migration_id: 137, name: "RunRestartContinuationIndex" },
         { migration_id: 138, name: "PendingSettleScripts" },
         { migration_id: 139, name: "CleanMessageSearchIndex" },
+        { migration_id: 140, name: "WorkflowRunResultPreviews" },
+        { migration_id: 141, name: "DropCommandReceiptSequenceIndex" },
+        { migration_id: 142, name: "StripStoredToolOutputImageBytes" },
       ]);
 
       const tables = yield* sql<{ readonly name: string }>`

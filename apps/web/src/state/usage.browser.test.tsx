@@ -40,6 +40,7 @@ function environment(
   return {
     environmentId: EnvironmentId.make(id),
     label: id,
+    pinned: false,
     phase: "connected",
     isPending: cost === null,
     canReadDiagnostics: true,

@@ -104,16 +104,19 @@ export const runEnvironmentLabelRelaySync = Effect.fn("runEnvironmentLabelRelayS
       ),
     );
 
+  // Upstream's `environmentName` outranks the legacy label, so a change to either resyncs.
+  const labelSettings = (next: typeof initialSettings) => ({
+    name: next.environmentName,
+    label: next.environmentLabel,
+  });
   yield* Stream.concat(
-    Stream.make(initialSettings.environmentLabel),
+    Stream.make(labelSettings(initialSettings)),
     changes.pipe(
-      Stream.map((next) => next.environmentLabel),
-      Stream.changes,
+      Stream.map(labelSettings),
+      Stream.changesWith((left, right) => left.name === right.name && left.label === right.label),
     ),
   ).pipe(
-    Stream.switchMap((environmentLabel) =>
-      Stream.fromEffect(synchronizeWithRetry(environmentLabel)),
-    ),
+    Stream.switchMap(({ label }) => Stream.fromEffect(synchronizeWithRetry(label))),
     Stream.runDrain,
   );
 });

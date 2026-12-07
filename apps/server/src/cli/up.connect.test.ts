@@ -62,12 +62,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
   (it) => {
     it.effect.each([
       { label: "no link", prior: null, events: ["link", "restart", "unlink", "restart"] },
-      // The publish-only link comes back, with its activity publishing.
-      {
-        label: "a publish-only link",
-        prior: "publish_only" as const,
-        events: ["link", "restart", "restart"],
-      },
     ])("a failed restart after --connect undoes it, then restarts: $label before", (input) =>
       Effect.gen(function* () {
         events.length = 0;

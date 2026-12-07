@@ -87,6 +87,7 @@ import {
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
+import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
@@ -197,10 +198,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       continuationGroupKey,
     });
-    // MT Code advertises the account login modes this driver supports so the
+    // The vendor install script puts `claude` where the default binary path finds it.
+    const canInstall = ["", "claude"].includes(config.binaryPath.trim());
+    // MT Code also advertises the account login modes this driver supports so the
     // client can offer sign-in/sign-out per provider instance.
     const stampIdentity = (snapshot: ServerProviderDraft): ServerProvider => ({
       ...stampInstanceIdentity(snapshot),
+      setup: { canAuthenticate: true, canInstall },
       accountLogin: CLAUDE_ACCOUNT_LOGIN_ADVERTISEMENT,
     });
 
@@ -504,6 +508,17 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         ),
         Effect.map(({ slashCommands, skills }) => ({ slashCommands, skills })),
       );
+    const auth = yield* makeClaudeAuth({
+      instanceId,
+      credentialKey: continuationGroupKey,
+      binaryPath: effectiveConfig.binaryPath,
+      environment: yield* makeClaudeEnvironment(effectiveConfig, processEnv),
+      onChanged: Cache.invalidateAll(capabilitiesProbeCache).pipe(
+        Effect.andThen(snapshot.refresh),
+        Effect.ignore,
+      ),
+    });
+
     // Same rules as Codex: serialised on the config directory that holds the
     // login, one request id kept until Claude answers (a cooldown or rate
     // limit is an answer), then a re-probe.
@@ -618,6 +633,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           }
         : {}),
       consumeResetCredit,
+      auth,
     } satisfies ProviderInstance;
   }),
 };

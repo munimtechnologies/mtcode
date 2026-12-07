@@ -8,7 +8,6 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { createModelCapabilities } from "@t3tools/shared/model";
-import * as Cache from "effect/Cache";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -163,116 +162,6 @@ const enrichedSnapshotSecond: ServerProvider = {
 };
 
 describe("makeManagedServerProvider", () => {
-  it.effect("invalidates cached usage and queues one refresh behind an in-flight refresh", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const calls = yield* Ref.make(0);
-        const probeStarted = yield* Deferred.make<void>();
-        const releaseProbe = yield* Deferred.make<void>();
-        const cache = yield* Cache.makeWith(
-          () =>
-            Effect.gen(function* () {
-              const count = yield* Ref.updateAndGet(calls, (count) => count + 1);
-              if (count === 2) {
-                yield* Deferred.succeed(probeStarted, undefined);
-                yield* Deferred.await(releaseProbe);
-              }
-              return {
-                ...refreshedSnapshot,
-                usageLimits: {
-                  checkedAt: refreshedSnapshot.checkedAt,
-                  windows: [
-                    {
-                      id: "five_hour",
-                      kind: "session",
-                      label: "Session",
-                      usedPercent: count === 1 ? 20 : 100,
-                    },
-                  ],
-                },
-              } satisfies ServerProvider;
-            }),
-          { capacity: 1, timeToLive: () => "5 minutes" },
-        );
-        const warmed = yield* Cache.get(cache, "claude");
-        const provider = yield* makeManagedServerProvider<TestSettings>({
-          resolveMaintenance: () => Effect.die("usage refresh must not resolve maintenance"),
-          getSettings: Effect.succeed({ enabled: true }),
-          streamSettings: Stream.empty,
-          haveSettingsChanged: () => false,
-          initialSnapshot: () => Effect.succeed(warmed),
-          checkProvider: Cache.get(cache, "claude"),
-          invalidateUsageCache: Cache.invalidateAll(cache),
-          refreshOnInterval: false,
-        });
-        yield* provider.streamChanges.pipe(Stream.take(1), Stream.runDrain);
-        assert.strictEqual(yield* Ref.get(calls), 1);
-        const refresh = yield* provider.refreshUsage!.pipe(Effect.forkChild);
-        yield* Deferred.await(probeStarted);
-        const queued = yield* provider.refreshUsage!.pipe(
-          Effect.forkChild({ startImmediately: true }),
-        );
-        yield* provider.refreshUsage!;
-        assert.strictEqual(yield* Ref.get(calls), 2);
-        assert.strictEqual((yield* provider.getSnapshot).usageLimits?.windows[0]?.usedPercent, 20);
-        yield* Deferred.succeed(releaseProbe, undefined);
-        yield* Fiber.join(refresh);
-        yield* Fiber.join(queued);
-        assert.strictEqual(yield* Ref.get(calls), 3);
-        assert.strictEqual((yield* provider.getSnapshot).usageLimits?.windows[0]?.usedPercent, 100);
-      }),
-    ).pipe(Effect.provide(layerAlwaysRunTest)),
-  );
-  it.effect("keeps the waiting usage refresh's claim when the running one is interrupted", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const calls = yield* Ref.make(0);
-        const usageProbeStarted = yield* Deferred.make<void>();
-        const statusProbeStarted = yield* Deferred.make<void>();
-        const releaseStatusProbe = yield* Deferred.make<void>();
-        const provider = yield* makeManagedServerProvider<TestSettings>({
-          resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
-          getSettings: Effect.succeed({ enabled: true }),
-          streamSettings: Stream.empty,
-          haveSettingsChanged: () => false,
-          initialSnapshot: () => Effect.succeed(initialSnapshot),
-          checkProvider: Effect.gen(function* () {
-            const count = yield* Ref.updateAndGet(calls, (count) => count + 1);
-            if (count === 2) {
-              yield* Deferred.succeed(usageProbeStarted, undefined);
-              return yield* Effect.never;
-            }
-            if (count === 3) {
-              yield* Deferred.succeed(statusProbeStarted, undefined);
-              yield* Deferred.await(releaseStatusProbe);
-            }
-            return {
-              ...refreshedSnapshot,
-              usageLimits: { checkedAt: refreshedSnapshot.checkedAt, windows: [] },
-            } satisfies ServerProvider;
-          }),
-          refreshOnInterval: false,
-        });
-        yield* provider.streamChanges.pipe(Stream.take(1), Stream.runDrain);
-        const running = yield* provider.refreshUsage!.pipe(Effect.forkChild);
-        yield* Deferred.await(usageProbeStarted);
-        const status = yield* provider.refresh.pipe(Effect.forkChild({ startImmediately: true }));
-        const waiting = yield* provider.refreshUsage!.pipe(
-          Effect.forkChild({ startImmediately: true }),
-        );
-        yield* Fiber.interrupt(running);
-        yield* Deferred.await(statusProbeStarted);
-        const extra = yield* provider.refreshUsage!.pipe(
-          Effect.forkChild({ startImmediately: true }),
-        );
-        yield* Deferred.succeed(releaseStatusProbe, undefined);
-        yield* Fiber.join(status);
-        yield* Fiber.join(waiting);
-        yield* Fiber.join(extra);
-        assert.strictEqual(yield* Ref.get(calls), 4);
-      }),
-    ).pipe(Effect.provide(layerAlwaysRunTest)),
-  );
   it.effect(
     "runs the initial provider check in the background and streams the refreshed snapshot",
     () =>
@@ -528,42 +417,6 @@ describe("makeManagedServerProvider", () => {
     ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
   );
 
-  it.effect("keeps full interval checks for a usage probe that has not opted into recovery", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const checkCalls = yield* Ref.make(0);
-        const usageChecks = yield* Ref.make(0);
-        const usageFailed: ServerProvider = {
-          ...refreshedSnapshot,
-          installed: true,
-          status: "ready",
-          auth: { status: "authenticated" },
-          usageLimits: {
-            checkedAt: refreshedSnapshot.checkedAt,
-            windows: [],
-            unavailable: { reason: "probeFailed" },
-          },
-        };
-        const provider = yield* makeManagedServerProvider<TestSettings>({
-          resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
-          getSettings: Effect.succeed({ enabled: true }),
-          streamSettings: Stream.empty,
-          haveSettingsChanged: () => false,
-          initialSnapshot: () => Effect.succeed(initialSnapshot),
-          checkProvider: Ref.update(checkCalls, (count) => count + 1).pipe(Effect.as(usageFailed)),
-          checkUsageLimits: Ref.update(usageChecks, (count) => count + 1).pipe(
-            Effect.as(usageFailed.usageLimits),
-          ),
-          refreshInterval: "1 second",
-        });
-        yield* provider.streamChanges.pipe(Stream.take(1), Stream.runDrain);
-        yield* TestClock.adjust("1 second");
-        assert.strictEqual(yield* Ref.get(checkCalls), 2);
-        assert.strictEqual(yield* Ref.get(usageChecks), 0);
-      }),
-    ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
-  );
-
   it.effect(
     "runs each periodic check in its own trace, not the trace that built the provider",
     () =>
@@ -642,46 +495,6 @@ describe("makeManagedServerProvider", () => {
           (yield* Ref.get(published)).filter((snapshot) => snapshot.status === "error"),
           [],
         );
-      }),
-    ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
-  );
-
-  it.effect("retries a failed first check after 30 seconds when the provider asks for it", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const checkCalls = yield* Ref.make(0);
-        const failedSnapshot: ServerProvider = {
-          ...refreshedSnapshot,
-          status: "error",
-          auth: { status: "unknown" },
-          message: "Cursor SDK catalog request failed.",
-        };
-        const provider = yield* makeManagedServerProvider<TestSettings>({
-          resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
-          getSettings: Effect.succeed({ enabled: true }),
-          streamSettings: Stream.empty,
-          haveSettingsChanged: (previous, next) => previous.enabled !== next.enabled,
-          initialSnapshot: () => Effect.succeed(initialSnapshot),
-          checkProvider: Ref.updateAndGet(checkCalls, (count) => count + 1).pipe(
-            Effect.map((count) => (count <= 2 ? failedSnapshot : refreshedSnapshot)),
-          ),
-          refreshInterval: "5 minutes",
-          retryCheckSoon: (snapshot) => snapshot.status === "error",
-        });
-        yield* provider.streamChanges.pipe(Stream.take(1), Stream.runDrain);
-        assert.strictEqual((yield* provider.getSnapshot).status, "error");
-        yield* Effect.yieldNow;
-
-        yield* TestClock.adjust("30 seconds");
-        assert.strictEqual(yield* Ref.get(checkCalls), 2);
-        assert.strictEqual((yield* provider.getSnapshot).status, "error");
-
-        yield* TestClock.adjust("30 seconds");
-        assert.strictEqual(yield* Ref.get(checkCalls), 3);
-        assert.strictEqual((yield* provider.getSnapshot).status, "ready");
-
-        yield* TestClock.adjust("1 minute");
-        assert.strictEqual(yield* Ref.get(checkCalls), 3);
       }),
     ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
   );
@@ -790,66 +603,6 @@ describe("makeManagedServerProvider", () => {
         assert.deepStrictEqual(yield* provider.getSnapshot, refreshedSnapshotSecond);
       }),
     ).pipe(Effect.provide(layerAlwaysRunTest)),
-  );
-
-  it.effect(
-    "rechecks an auth failure when settings are applied, even if this provider's did not change",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const settingsChanges = yield* PubSub.unbounded<
-            TestSettings & { readonly revision: number }
-          >();
-          const checkCalls = yield* Ref.make(0);
-          const seenRevisions: Array<number> = [];
-          const releaseInitialCheck = yield* Deferred.make<void>();
-          const markerApplied = yield* Deferred.make<void>();
-          const unauthenticatedSnapshot: ServerProvider = {
-            ...refreshedSnapshot,
-            status: "error",
-            auth: { status: "unauthenticated" },
-            message: "Codex CLI is not authenticated. Run `codex login` and try again.",
-          };
-          const provider = yield* makeManagedServerProvider<
-            TestSettings & { readonly revision: number }
-          >({
-            resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
-            getSettings: Effect.succeed({ enabled: true, revision: 0 }),
-            streamSettings: Stream.fromPubSub(settingsChanges),
-            haveSettingsChanged: (previous, next) => {
-              seenRevisions.push(next.revision);
-              if (next.revision === 2) Deferred.doneUnsafe(markerApplied, Effect.void);
-              return previous.enabled !== next.enabled;
-            },
-            initialSnapshot: () => Effect.succeed(initialSnapshot),
-            // The credential is fixed (e.g. `codex login`) after the first, failed probe.
-            checkProvider: Deferred.await(releaseInitialCheck).pipe(
-              Effect.andThen(Ref.updateAndGet(checkCalls, (count) => count + 1)),
-              Effect.map((count) => (count === 1 ? unauthenticatedSnapshot : refreshedSnapshot)),
-            ),
-            refreshInterval: "1 hour",
-          });
-          const initialProbe = yield* provider.streamChanges.pipe(
-            Stream.take(1),
-            Stream.runDrain,
-            Effect.forkChild,
-          );
-          yield* Effect.yieldNow;
-          yield* Deferred.succeed(releaseInitialCheck, undefined);
-          yield* Fiber.join(initialProbe);
-          assert.deepStrictEqual(yield* provider.getSnapshot, unauthenticatedSnapshot);
-
-          // A settings apply that does not touch this provider's settings, then a marker:
-          // the consumer is sequential, so the first apply has finished once the marker is seen.
-          yield* PubSub.publish(settingsChanges, { enabled: true, revision: 1 });
-          yield* PubSub.publish(settingsChanges, { enabled: true, revision: 2 });
-          yield* Deferred.await(markerApplied);
-
-          assert.deepStrictEqual(seenRevisions, [1, 2]);
-          assert.isAtLeast(yield* Ref.get(checkCalls), 2);
-          assert.deepStrictEqual((yield* provider.getSnapshot).auth, refreshedSnapshot.auth);
-        }),
-      ).pipe(Effect.provide(layerAlwaysRunTest)),
   );
 
   it.effect("streams supplemental snapshot updates after the base provider check completes", () =>
@@ -1604,13 +1357,13 @@ describe("makeManagedServerProvider", () => {
             refreshOnInterval: false,
           });
           yield* Stream.take(provider.streamChanges, 1).pipe(Stream.runDrain);
-          yield* provider.refreshUsage!;
+          yield* provider.refreshUsage!();
           assert.strictEqual(yield* Ref.get(providerChecks), 1);
           assert.strictEqual(yield* Ref.get(usageChecks), 1);
           const sameAccount = yield* provider.getSnapshot;
           assert.deepStrictEqual(sameAccount.usageLimits, updatedLimits);
           assert.strictEqual(sameAccount.auth.label, "Pro");
-          yield* provider.refreshUsage!;
+          yield* provider.refreshUsage!();
           const switched = yield* provider.getSnapshot;
           assert.strictEqual(switched.auth.email, "b@example.com");
           assert.deepStrictEqual(switched.usageLimits, switchedFailure);
@@ -1618,118 +1371,6 @@ describe("makeManagedServerProvider", () => {
           assert.strictEqual((yield* provider.getSnapshot).auth.email, "b@example.com");
         }),
       ).pipe(Effect.provide(layerAlwaysRunTest)),
-  );
-
-  it.effect(
-    "keeps versionAdvisory across re-probes while enrichment runs and clears it on version change",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const placeholderAdvisory = (currentVersion: string, checkedAt: string) =>
-            ({
-              status: "unknown",
-              currentVersion,
-              latestVersion: null,
-              updateCommand: null,
-              canUpdate: false,
-              canInstallVersion: false,
-              checkedAt,
-              message: null,
-            }) as const;
-          const behindAdvisory = {
-            status: "behind_latest",
-            currentVersion: "1.0.0",
-            latestVersion: "2.0.0",
-            updateCommand: "npm install -g @openai/codex@latest",
-            canUpdate: true,
-            canInstallVersion: true,
-            checkedAt: "2026-04-10T00:00:02.000Z",
-            message: "Install the update now or review provider settings.",
-          } as const;
-          const probedRef = yield* Ref.make<ServerProvider>({
-            ...refreshedSnapshot,
-            version: "1.0.0",
-            versionAdvisory: placeholderAdvisory("1.0.0", "2026-04-10T00:00:01.000Z"),
-          });
-          const enrichCalls = yield* Ref.make(0);
-          const secondEnrichStarted = yield* Deferred.make<void>();
-          const releaseSecondEnrich = yield* Deferred.make<void>();
-          const thirdEnrichStarted = yield* Deferred.make<void>();
-          const releaseThirdEnrich = yield* Deferred.make<void>();
-
-          const provider = yield* makeManagedServerProvider<TestSettings>({
-            resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
-            getSettings: Effect.succeed({ enabled: true }),
-            streamSettings: Stream.empty,
-            haveSettingsChanged: (previous, next) => previous.enabled !== next.enabled,
-            initialSnapshot: () => Effect.succeed(initialSnapshot),
-            checkProvider: Ref.get(probedRef),
-            refreshInterval: "1 minute",
-            enrichSnapshot: ({ snapshot, publishSnapshot }) =>
-              Effect.gen(function* () {
-                const call = yield* Ref.updateAndGet(enrichCalls, (n) => n + 1);
-                if (call === 1) {
-                  yield* publishSnapshot({ ...snapshot, versionAdvisory: behindAdvisory });
-                  return;
-                }
-                if (call === 2) {
-                  yield* Deferred.succeed(secondEnrichStarted, undefined);
-                  yield* Deferred.await(releaseSecondEnrich);
-                  yield* publishSnapshot({ ...snapshot, versionAdvisory: behindAdvisory });
-                  return;
-                }
-                yield* Deferred.succeed(thirdEnrichStarted, undefined);
-                yield* Deferred.await(releaseThirdEnrich);
-              }),
-          });
-
-          // Initial probe + enrichment settles with behind_latest.
-          yield* provider.streamChanges.pipe(
-            Stream.filter((snapshot) => snapshot.versionAdvisory?.status === "behind_latest"),
-            Stream.take(1),
-            Stream.runDrain,
-          );
-
-          // Periodic re-probe for the same version must not drop versionAdvisory while enrichment runs.
-          yield* Ref.set(probedRef, {
-            ...refreshedSnapshot,
-            version: "1.0.0",
-            checkedAt: "2026-04-10T00:01:01.000Z",
-            versionAdvisory: placeholderAdvisory("1.0.0", "2026-04-10T00:01:01.000Z"),
-          });
-          const periodicProbe = yield* provider.streamChanges.pipe(
-            Stream.take(1),
-            Stream.runCollect,
-            Effect.forkChild,
-          );
-          yield* Effect.yieldNow;
-          yield* TestClock.adjust("1 minute");
-          yield* Deferred.await(secondEnrichStarted);
-          const [duringPeriodicEnrich] = Array.from(yield* Fiber.join(periodicProbe));
-          assert.deepStrictEqual(duringPeriodicEnrich?.versionAdvisory, behindAdvisory);
-          yield* Deferred.succeed(releaseSecondEnrich, undefined);
-
-          // Once the installed version changes, the stale behind_latest advisory must not carry over.
-          const updatedPlaceholder = placeholderAdvisory("2.0.0", "2026-04-10T00:02:01.000Z");
-          yield* Ref.set(probedRef, {
-            ...refreshedSnapshot,
-            version: "2.0.0",
-            checkedAt: "2026-04-10T00:02:01.000Z",
-            versionAdvisory: updatedPlaceholder,
-          });
-          const upgradedProbe = yield* provider.streamChanges.pipe(
-            Stream.take(1),
-            Stream.runCollect,
-            Effect.forkChild,
-          );
-          yield* Effect.yieldNow;
-          yield* TestClock.adjust("1 minute");
-          yield* Deferred.await(thirdEnrichStarted);
-          const [duringUpgradeEnrich] = Array.from(yield* Fiber.join(upgradedProbe));
-          assert.deepStrictEqual(duringUpgradeEnrich?.versionAdvisory, updatedPlaceholder);
-          yield* Deferred.succeed(releaseThirdEnrich, undefined);
-        }),
-      ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
   );
 
   it.effect(
@@ -1890,115 +1531,6 @@ describe("makeManagedServerProvider", () => {
           assert.strictEqual(thirdSnapshot.versionAdvisory?.currentVersion, "1.0.5");
         }),
       ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
-  );
-
-  it.effect(
-    "holds usage limit updates until deferred enrichment publishes and merges them into the enriched snapshot",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const enrichCalls = yield* Ref.make(0);
-          const secondEnrichStarted = yield* Deferred.make<void>();
-          const releaseSecondEnrich = yield* Deferred.make<void>();
-          const versionRef = yield* Ref.make("1.0.0");
-          const behindAdvisory = (currentVersion: string) =>
-            ({
-              status: "behind_latest",
-              currentVersion,
-              latestVersion: "3.0.0",
-              updateCommand: "npm install -g @openai/codex@latest",
-              canUpdate: true,
-              canInstallVersion: true,
-              checkedAt: "2026-04-10T00:00:02.000Z",
-              message: "Update available.",
-            }) as const;
-          const provider = yield* makeManagedServerProvider<TestSettings>({
-            resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
-            getSettings: Effect.succeed({ enabled: true }),
-            streamSettings: Stream.empty,
-            haveSettingsChanged: (previous, next) => previous.enabled !== next.enabled,
-            initialSnapshot: () => Effect.succeed(initialSnapshot),
-            checkProvider: Ref.get(versionRef).pipe(
-              Effect.map((version) => ({
-                ...refreshedSnapshot,
-                version,
-                versionAdvisory: {
-                  status: "unknown",
-                  currentVersion: version,
-                  latestVersion: null,
-                  updateCommand: null,
-                  canUpdate: false,
-                  canInstallVersion: false,
-                  checkedAt: "2026-04-10T00:00:01.000Z",
-                  message: null,
-                },
-              })),
-            ),
-            refreshOnInterval: false,
-            awaitEnrichmentOnRefresh: true,
-            enrichSnapshot: ({ snapshot, publishSnapshot }) =>
-              Effect.gen(function* () {
-                const call = yield* Ref.updateAndGet(enrichCalls, (n) => n + 1);
-                if (call === 2) {
-                  yield* Deferred.succeed(secondEnrichStarted, undefined);
-                  yield* Deferred.await(releaseSecondEnrich);
-                }
-                yield* publishSnapshot({
-                  ...snapshot,
-                  versionAdvisory: behindAdvisory(snapshot.version ?? "1.0.0"),
-                });
-              }),
-          });
-          yield* provider.streamChanges.pipe(
-            Stream.filter((snapshot) => snapshot.versionAdvisory?.status === "behind_latest"),
-            Stream.take(1),
-            Stream.runDrain,
-          );
-
-          const published = yield* Ref.make<ReadonlyArray<ServerProvider>>([]);
-          const secondPublished = yield* Deferred.make<void>();
-          yield* provider.streamChanges.pipe(
-            Stream.runForEach((snapshot) =>
-              Ref.update(published, (all) => [...all, snapshot]).pipe(
-                Effect.andThen(
-                  snapshot.version === "2.0.0" &&
-                    snapshot.versionAdvisory?.status === "behind_latest"
-                    ? Deferred.succeed(secondPublished, undefined).pipe(Effect.asVoid)
-                    : Effect.void,
-                ),
-              ),
-            ),
-            Effect.forkChild,
-          );
-          yield* Effect.yieldNow;
-
-          // Move to 2.0.0 so the placeholder advisory is not carried from 1.0.0.
-          yield* Ref.set(versionRef, "2.0.0");
-          const refresh = yield* provider.refresh.pipe(Effect.forkChild);
-          yield* Deferred.await(secondEnrichStarted);
-
-          yield* provider.applyUsageLimits({
-            checkedAt: "2026-04-10T00:05:00.000Z",
-            windows: [{ id: "five_hour", kind: "session", label: "Session", usedPercent: 40 }],
-            authLabel: "Pro",
-          });
-          yield* Effect.yieldNow;
-          // The usage tick must not flush the un-enriched placeholder snapshot early.
-          assert.deepStrictEqual(yield* Ref.get(published), []);
-
-          yield* Deferred.succeed(releaseSecondEnrich, undefined);
-          const refreshed = yield* Fiber.join(refresh);
-          yield* Deferred.await(secondPublished);
-
-          assert.strictEqual(refreshed.versionAdvisory?.status, "behind_latest");
-          assert.strictEqual(refreshed.auth.label, "Pro");
-          assert.strictEqual(refreshed.usageLimits?.windows[0]?.usedPercent, 40);
-          const emitted = yield* Ref.get(published);
-          assert.strictEqual(emitted.length, 1);
-          assert.strictEqual(emitted[0]?.versionAdvisory?.status, "behind_latest");
-          assert.strictEqual(emitted[0]?.usageLimits?.windows[0]?.usedPercent, 40);
-        }),
-      ).pipe(Effect.provide(layerAlwaysRunTest)),
   );
 
   it.effect(

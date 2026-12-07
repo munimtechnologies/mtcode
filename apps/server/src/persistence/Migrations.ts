@@ -191,6 +191,10 @@ import Migration0136 from "./Migrations/127_ScheduledRunPromptIndex.ts";
 import Migration0137 from "./Migrations/128_RunRestartContinuationIndex.ts";
 import Migration0138 from "./Migrations/129_PendingSettleScripts.ts";
 import Migration0139 from "./Migrations/130_CleanMessageSearchIndex.ts";
+// Upstream 131-133; registered as the next free fork ids.
+import Migration0140 from "./Migrations/131_WorkflowRunResultPreviews.ts";
+import Migration0141 from "./Migrations/132_DropCommandReceiptSequenceIndex.ts";
+import Migration0142 from "./Migrations/133_StripStoredToolOutputImageBytes.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -360,6 +364,10 @@ const migrationEntries = [
   [137, "RunRestartContinuationIndex", Migration0137],
   [138, "PendingSettleScripts", Migration0138],
   [139, "CleanMessageSearchIndex", Migration0139],
+  // Upstream 131-133.
+  [140, "WorkflowRunResultPreviews", Migration0140],
+  [141, "DropCommandReceiptSequenceIndex", Migration0141],
+  [142, "StripStoredToolOutputImageBytes", Migration0142],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
