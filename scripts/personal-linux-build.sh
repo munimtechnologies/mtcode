@@ -103,7 +103,9 @@ DOCKERFILE
     bash /opt/mtcode/scripts/personal-linux-build.sh "${args[@]}"
 fi
 
-host_glibc="$(ldd --version | head -1 | grep -oE '[0-9]+\.[0-9]+$')"
+# Not `ldd --version | head -1`: under pipefail, ldd dying of SIGPIPE when head
+# exits first ended the build with status 141 now and then.
+host_glibc="$(getconf GNU_LIBC_VERSION | awk '{ print $2 }')"
 if [[ "$(printf '%s\n%s\n' "$host_glibc" "$GLIBC_CEILING" | sort -V | tail -1)" != "$GLIBC_CEILING" ]]; then
   echo "this build environment has glibc $host_glibc; the installers must build against glibc <= $GLIBC_CEILING" >&2
   exit 1
