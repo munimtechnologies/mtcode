@@ -205,6 +205,7 @@ export function useChatSearchTarget({
     if (!request || !viewport || typeof Highlight === "undefined" || !CSS.highlights) return;
     const highlight = new Highlight();
     CSS.highlights.set("t3-chat-search", highlight);
+    viewport.setAttribute("data-chat-search-highlights", "");
     let frame = 0;
     const update = () => {
       highlight.clear();
@@ -223,8 +224,10 @@ export function useChatSearchTarget({
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      if (CSS.highlights.get("t3-chat-search") === highlight)
+      if (CSS.highlights.get("t3-chat-search") === highlight) {
         CSS.highlights.delete("t3-chat-search");
+        viewport.removeAttribute("data-chat-search-highlights");
+      }
     };
   }, [key, request, viewport]);
 
