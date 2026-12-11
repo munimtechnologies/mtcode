@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Event-driven fake of the portal transport.
+// oxlint-disable effecttsgo/node-builtin-import -- Event-driven fake of the portal transport.
 import * as NodeEvents from "node:events";
 import { DBusError, Message, MessageType, Variant, type MessageBus } from "dbus-next";
 import { afterEach, expect, it, vi } from "vite-plus/test";

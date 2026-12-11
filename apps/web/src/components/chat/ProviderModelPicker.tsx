@@ -115,6 +115,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   onOpenChange?: (open: boolean) => void;
   allowHandoff?: boolean;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
+  /** Shows a + under the provider rail; the picker closes before this runs. */
+  onAddProvider?: () => void;
   getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
   onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
   /** Shown after the model name inside the same trigger, such as the effort level. */
@@ -327,6 +329,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       terminalOpen={props.terminalOpen ?? false}
       onRequestClose={() => setIsMenuOpen(false)}
       {...(props.onOpenProviderSetup ? { onOpenProviderSetup: props.onOpenProviderSetup } : {})}
+      {...(props.onAddProvider
+        ? {
+            onAddProvider: () => {
+              setIsMenuOpen(false);
+              props.onAddProvider?.();
+            },
+          }
+        : {})}
       getModelDisabledReason={(instanceId, model) =>
         props.disabled
           ? gt`Model picker is disabled`

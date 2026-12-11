@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Tests execute generated commands through a real POSIX shell in temporary directories.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests execute generated commands through a real POSIX shell in temporary directories.
 import { describe, expect, it } from "vite-plus/test";
 import { it as effectIt } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";

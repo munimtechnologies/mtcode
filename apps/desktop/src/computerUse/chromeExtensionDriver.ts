@@ -1,7 +1,7 @@
-// @effect-diagnostics nodeBuiltinImport:off - one-shot MCP child process from Electron main, outside any Effect runtime.
-// @effect-diagnostics globalTimers:off - polling waits in a plain async driver.
-// @effect-diagnostics globalDate:off - wait deadlines in a plain async driver.
-// @effect-diagnostics extendsNativeError:off - plain Promise helper, never in an Effect failure channel.
+// oxlint-disable effecttsgo/node-builtin-import -- one-shot MCP child process from Electron main, outside any Effect runtime.
+// oxlint-disable effecttsgo/global-timers -- polling waits in a plain async driver.
+// oxlint-disable effecttsgo/global-date -- wait deadlines in a plain async driver.
+// oxlint-disable effecttsgo/extends-native-error -- plain Promise helper, never in an Effect failure channel.
 /**
  * Loads MT Code's unpacked Chrome extension by driving Chrome's own UI with
  * munim-computer-use, the way a person would: open chrome://extensions, turn

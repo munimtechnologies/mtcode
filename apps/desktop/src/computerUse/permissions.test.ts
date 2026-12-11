@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Fixture reads of Chrome Secure Preferences stay synchronous.
+// oxlint-disable effecttsgo/node-builtin-import -- Fixture reads of Chrome Secure Preferences stay synchronous.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

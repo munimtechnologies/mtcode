@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - tar streams and file handles form the Node filesystem boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- tar streams and file handles form the Node filesystem boundary.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

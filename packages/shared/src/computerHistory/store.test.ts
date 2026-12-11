@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalDate:off
+// oxlint-disable effecttsgo/node-builtin-import
+// oxlint-disable effecttsgo/global-date
 import { describe, expect, it } from "vite-plus/test";
 import * as NodeFs from "node:fs/promises";
 import * as NodeOs from "node:os";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Sync Chrome preference reads for IPC must stay off the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- Sync Chrome preference reads for IPC must stay off the Effect runtime.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

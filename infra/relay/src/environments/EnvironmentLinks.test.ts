@@ -1,10 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
+import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 
 import * as RelayDb from "../db.ts";
-import { relayEnvironmentLinks } from "../persistence/schema.ts";
+import { makePgliteRelayDb } from "../persistence/pgliteTestDb.ts";
+import { relayEnvironmentLinks, relayManagedEndpointAllocations } from "../persistence/schema.ts";
 import * as EnvironmentLinks from "./EnvironmentLinks.ts";
 
 describe("EnvironmentLinks", () => {
@@ -222,21 +226,7 @@ describe("EnvironmentLinks", () => {
 
   it.effect("updates Live Activities only on the matching active link", () =>
     Effect.gen(function* () {
-      const pg = yield* Effect.acquireRelease(
-        Effect.promise(() => PGlite.create()),
-        (client) => Effect.promise(() => client.close()),
-      );
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const migrationsDir = yield* path.fromFileUrl(
-        new URL("../../migrations/postgres/", import.meta.url),
-      );
-      for (const name of (yield* fs.readDirectory(migrationsDir)).toSorted()) {
-        const migration = yield* fs.readFileString(`${migrationsDir}${name}/migration.sql`);
-        yield* Effect.promise(() => pg.exec(migration));
-      }
-
-      const db = drizzle({ client: pg });
+      const { db } = yield* makePgliteRelayDb;
       const matching = { userId: "user-1", environmentId: "env-1", environmentPublicKey: "key-1" };
       const revoked = { ...matching, environmentId: "revoked-env" };
       const timestamp = "2026-01-01T00:00:00.000Z";
@@ -259,7 +249,7 @@ describe("EnvironmentLinks", () => {
           })),
         ),
       );
-      // PGlite returns promises where the production Drizzle driver returns Effects.
+      // The update pipes its builder like the production driver's Effects, so wrap PGlite's promise.
       const effectDb = {
         update: (table: typeof relayEnvironmentLinks) => ({
           set: (values: Partial<typeof relayEnvironmentLinks.$inferInsert>) => ({
@@ -300,7 +290,7 @@ describe("EnvironmentLinks", () => {
             environmentId,
           })),
       ).toEqual([{ userId: matching.userId, environmentId: matching.environmentId }]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }),
   );
 
   it.effect("revokes only the active link owned by the requesting user", () => {
@@ -352,4 +342,58 @@ describe("EnvironmentLinks", () => {
       ),
     );
   });
+
+  it.effect(
+    "prunes links revoked over 30 days ago unless their tunnel teardown is still owed",
+    () =>
+      Effect.gen(function* () {
+        const now = Date.parse("2026-06-01T00:00:00.000Z");
+        yield* TestClock.setTime(now);
+        const daysAgo = (days: number) =>
+          DateTime.formatIso(DateTime.makeUnsafe(now - days * 86_400_000));
+        const { db, layer } = yield* makePgliteRelayDb;
+        const link = (environmentId: string, revokedAt: string | null) => ({
+          userId: "user-1",
+          environmentId,
+          environmentPublicKey: "key-1",
+          endpointHttpBaseUrl: "https://environment.test",
+          endpointWsBaseUrl: "wss://environment.test",
+          endpointProviderKind: "cloudflare_tunnel",
+          revokedAt,
+          createdAt: daysAgo(90),
+          updatedAt: revokedAt ?? daysAgo(90),
+        });
+        yield* Effect.promise(() =>
+          db
+            .insert(relayEnvironmentLinks)
+            .values([
+              link("old-revoked", daysAgo(31)),
+              link("owed-teardown", daysAgo(31)),
+              link("recently-revoked", daysAgo(29)),
+              link("active", null),
+            ]),
+        );
+        yield* Effect.promise(() =>
+          db.insert(relayManagedEndpointAllocations).values({
+            userId: "user-1",
+            environmentId: "owed-teardown",
+            hostname: "owed.example",
+            tunnelName: "owed-tunnel",
+            createdAt: daysAgo(90),
+            updatedAt: daysAgo(40),
+          }),
+        );
+        const links = yield* Effect.service(EnvironmentLinks.EnvironmentLinks).pipe(
+          Effect.provide(EnvironmentLinks.layer.pipe(Layer.provide(layer))),
+        );
+
+        expect(yield* links.pruneRevoked).toBe(1);
+        const remaining = yield* Effect.promise(() => db.select().from(relayEnvironmentLinks));
+        expect(remaining.map((row) => row.environmentId).toSorted()).toEqual([
+          "active",
+          "owed-teardown",
+          "recently-revoked",
+        ]);
+      }),
+  );
 });

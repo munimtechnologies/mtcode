@@ -1,6 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off - the suite writes budget files to disk.
-// @effect-diagnostics globalDate:off - the suite asserts on wall-clock budgets.
-// @effect-diagnostics globalDateInEffect:off - the suite asserts on wall-clock budgets.
+// oxlint-disable effecttsgo/node-builtin-import -- the suite writes budget files to disk.
+// oxlint-disable effecttsgo/global-date -- the suite asserts on wall-clock budgets.
+// oxlint-disable effecttsgo/global-date-in-effect -- the suite asserts on wall-clock budgets.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

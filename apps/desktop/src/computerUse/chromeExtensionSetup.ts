@@ -1,6 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off - Chrome launch and a small state file from Electron main, outside any Effect runtime.
-// @effect-diagnostics globalTimers:off - the launch-time attempt waits for the app to settle.
-// @effect-diagnostics globalDate:off - attempt timestamps in a plain JSON state file.
+// oxlint-disable effecttsgo/node-builtin-import -- Chrome launch and a small state file from Electron main, outside any Effect runtime.
+// oxlint-disable effecttsgo/global-timers -- the launch-time attempt waits for the app to settle.
+// oxlint-disable effecttsgo/global-date -- attempt timestamps in a plain JSON state file.
 /**
  * Puts MT Code's Chrome extension into the user's Chrome without asking them
  * to load it by hand: munim-computer-use drives chrome://extensions → Developer

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalFetch:off globalTimers:off - a tiny standalone CLI.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-fetch, effecttsgo/global-timers -- a tiny standalone CLI.
 // Pin the newest munim-computer-use release when it is newer than
 // native/munim-computer-use.json, then download every pinned asset and check it
 // against the release's SHA256SUMS. Leaves the pin untouched when it is current.

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- fixtures write a native session database.
+// oxlint-disable effecttsgo/node-builtin-import -- fixtures write a native session database.
 import * as NodeSqlite from "node:sqlite";
 import * as NodeURL from "node:url";
 

@@ -14,6 +14,7 @@ import {
   reviewThreadConversation,
   toPullRequestActivityPage,
   toPullRequestCore,
+  toPullRequestFilesViewedPage,
   toPullRequestRows,
   toReviewerCandidates,
   toReviewThreadCommentsPage,
@@ -1168,25 +1169,19 @@ describe("decodeRepositoryParent", () => {
   });
 });
 
-describe("decodePullRequestFilesViewedJson", () => {
-  const page = (
-    nodes: ReadonlyArray<unknown>,
-    pageInfo: { hasNextPage: boolean; endCursor: string | null },
-  ) =>
-    JSON.stringify({
-      data: { repository: { pullRequest: { files: { pageInfo, nodes } } } },
-    });
-
+describe("toPullRequestFilesViewedPage", () => {
   it("treats a state it has never heard of as unread rather than failing the page", () => {
-    const decoded = decodePullRequestFilesViewedJson(
-      page([{ path: "src/a.ts", viewerViewedState: "SOMETHING_NEW" }], {
-        hasNextPage: false,
-        endCursor: null,
-      }),
-    );
-    expect(Result.isSuccess(decoded)).toBe(true);
-    if (!Result.isSuccess(decoded)) return;
-    expect(decoded.success).toEqual({
+    const result = {
+      repository: {
+        pullRequest: {
+          files: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: [{ path: "src/a.ts", viewerViewedState: "SOMETHING_NEW" }],
+          },
+        },
+      },
+    } as unknown as Parameters<typeof toPullRequestFilesViewedPage>[0];
+    expect(toPullRequestFilesViewedPage(result)).toEqual({
       files: [{ path: "src/a.ts", state: "unviewed" }],
       nextCursor: null,
     });

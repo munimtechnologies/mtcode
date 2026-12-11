@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - only node:perf_hooks exposes the event loop delay histogram, and node:os the load average.
+// oxlint-disable effecttsgo/node-builtin-import -- only node:perf_hooks exposes the event loop delay histogram, and node:os the load average.
 import * as NodeOS from "node:os";
 import * as NodePerfHooks from "node:perf_hooks";
 

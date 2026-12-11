@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - raw sockets speak SOCKS5 to the proxy.
+// oxlint-disable effecttsgo/node-builtin-import -- raw sockets speak SOCKS5 to the proxy.
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - a tiny standalone CLI.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- a tiny standalone CLI.
 // Fetch the pinned munim-computer-use release (binary for this machine + the
 // Chrome extension) into the shared cache, where a dev checkout's server and
 // desktop app find it. Packaged builds do the same inside build-desktop-artifact.

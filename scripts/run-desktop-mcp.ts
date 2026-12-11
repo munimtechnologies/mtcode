@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - stdio relay launched by .mcp.json, no Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- stdio relay launched by .mcp.json, no Effect runtime.
 // Run the desktop-control MCP server (munim-computer-use) over stdio under MT
 // Code's identity, for agents working in this checkout (see .mcp.json).
 // Resolves like the app does: MTCODE_DESKTOP_MCP_PATH, a local

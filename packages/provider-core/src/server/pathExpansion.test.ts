@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 

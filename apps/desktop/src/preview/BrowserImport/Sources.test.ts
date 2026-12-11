@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Builds a Chromium-shaped cookie
+// oxlint-disable effecttsgo/node-builtin-import -- Builds a Chromium-shaped cookie
 // table with the same native bindings the source reads.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";

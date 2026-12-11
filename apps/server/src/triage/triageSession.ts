@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodeOS from "node:os";
 
 import { TRIAGE_PROMPT_FILE_NAME } from "@t3tools/contracts";

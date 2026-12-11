@@ -54,15 +54,10 @@ const prettyJsonString = SchemaGetter.parseJson<string>().pipe(
 export const fromLenientJson = <S extends Schema.Top>(schema: S) =>
   Schema.String.pipe(Schema.decodeTo(schema, fromLenientJsonString));
 
-/** Trailing commas are tolerated downstream, so parse checks have to tolerate them too. */
-function parsesAsJson(candidate: string): boolean {
-  try {
-    JSON.parse(candidate.replace(/,\s*([}\]])/gu, "$1"));
-    return true;
-  } catch {
-    return false;
-  }
-}
+const decodeLenientUnknown = Schema.decodeExit(fromLenientJson(Schema.Unknown));
+
+const parsesAsJson = (candidate: string): boolean =>
+  Exit.isSuccess(decodeLenientUnknown(candidate));
 
 /**
  * Walk one JSON object, reporting where it ends and what was still open there.
@@ -117,13 +112,14 @@ function scanJsonObject(text: string, start: number) {
  *
  * Agents do not always answer with only the object asked for: some wrap it in prose or a fenced
  * block, and a long answer — a ranking over a whole backlog, say — can simply stop partway. The
- * first brace in the text is therefore not reliably the start of the answer, and the text after
- * it is not reliably a complete object.
+ * first brace in the text is therefore not reliably the start of the answer (a brace quoted in
+ * prose, as in `Use the "{" placeholder`, also shifts the string state), and the text after it is
+ * not reliably a complete object.
  *
  * So every brace is tried until one yields something that parses, and a reply that was cut off is
  * closed back to its last complete entry rather than thrown away — the entries that did arrive
- * are still worth having. Falls back to the original span when nothing parses, which leaves the
- * caller's own error to describe the failure.
+ * are still worth having. Falls back to the first balanced object, or the original span, when
+ * nothing parses, which leaves the caller's own error to describe the failure.
  */
 export function extractJsonObject(raw: string): string {
   const trimmed = raw
@@ -134,11 +130,13 @@ export function extractJsonObject(raw: string): string {
   const firstBrace = trimmed.indexOf("{");
   if (firstBrace < 0) return trimmed;
 
+  let firstObject: string | undefined;
   for (let start = firstBrace; start >= 0; start = trimmed.indexOf("{", start + 1)) {
     const scan = scanJsonObject(trimmed, start);
     if (scan.end !== null) {
       const candidate = trimmed.slice(start, scan.end);
       if (parsesAsJson(candidate)) return candidate;
+      firstObject ??= candidate;
       continue;
     }
     // Cut off: keep what completed and close what is still open.
@@ -150,7 +148,7 @@ export function extractJsonObject(raw: string): string {
     }
   }
 
-  return trimmed.slice(firstBrace);
+  return firstObject ?? trimmed.slice(firstBrace);
 }
 
 export const fromJsonStringPretty = <S extends Schema.Top>(schema: S) =>

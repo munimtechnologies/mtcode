@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off
+// oxlint-disable effecttsgo/global-date
 import type { ComputerHistoryEvent } from "./events.ts";
 
 export type MemoryLevel = "10min" | "6h";

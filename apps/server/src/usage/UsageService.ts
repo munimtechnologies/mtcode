@@ -1,26 +1,9 @@
-// @effect-diagnostics nodeBuiltinImport:off
 /**
- * UsageService - reads every driver's usage history and returns priced usage
- * buckets.
- *
- * Each built-in driver with a `usage` reader contributes its sources, including
- * work driven outside T3 Code. A `transcripts` reader names JSONL directories
- * that this service streams itself; a `scan` reader reads its own sources.
- *
- * JSONL transcripts are append-only, so parsed records are memoised per file by
- * `(size, mtime)`. A cold 30-day scan of ~1.4 GB lands around 2-3 seconds; warm
- * scans only reparse files that changed, and a file that merely grew resumes
- * from its cached parse position so only the appended bytes are read.
- *
- * A scan reader with a slow source (an account API) may answer from its own
- * cache and mark itself `refreshing` while a background refresh runs;
- * `awaitRefresh` waits for that refresh instead.
- *
- * Cursor has no local token transcripts. When its account source has nothing
- * to answer with, the dashboard CSV export signed in on this machine fills in.
- *
- * @module UsageService
+ * Reads every driver's usage history (JSONL transcripts memoised per file by size and mtime,
+ * scan readers that may answer from cache while `refreshing`) and returns priced usage buckets.
+ * Cursor has no local transcripts: its dashboard CSV export fills in when its account source can't.
  */
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure usage summary builder.
 import * as NodeCrypto from "node:crypto";
 
 import {
@@ -2297,13 +2280,9 @@ export const make = Effect.gen(function* () {
       });
     }
 
-    // Cursor has no local token transcripts; pull the dashboard CSV export
-    // when Cursor desktop is signed in on this machine. Failures stay soft so
-    // the other providers still render.
-    //
-    // The export lives in Cursor's own application-support directory, which
-    // macOS guards behind an "access data from other apps" prompt. Someone who
-    // switched the Cursor driver off, or has not allowed its usage access, is not asking for that.
+    // Cursor has no local token transcripts, so pull the dashboard CSV export (soft failures).
+    // It lives in Cursor's app-support directory behind a macOS "access data from other apps"
+    // prompt, so skip it when the Cursor driver is off or has not allowed usage access.
     const cursorEnabled = hasCursorInstanceAllowingUsage(deriveProviderInstanceConfigMap(settings));
     // A cached account answer (even one whose refresh failed) or a refresh
     // still running already covers Cursor; the export would double-count it

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off - Initial shortcut sync defers past cold launch.
+// oxlint-disable effecttsgo/global-timers -- Initial shortcut sync defers past cold launch.
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";

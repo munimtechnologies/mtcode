@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - one-shot child process from Electron main.
+// oxlint-disable effecttsgo/node-builtin-import -- one-shot child process from Electron main.
 import * as NodeChildProcess from "node:child_process";
 
 import { mtcodeDesktopProfileEnv } from "@t3tools/shared/munimComputerUse";

@@ -12,6 +12,8 @@ MT Code ships wearing its own theme, first in the library: the stock light palet
 - **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
   - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
 
+To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
+
 ## Sidebar sky and app icon
 
 **Local day, night & weather** is the shipped default. Choose **Sidebar artwork** in Appearance for a fixed sky instead, or **Local day & night** to follow only sunrise and sunset. The weather mode also follows clouds, rain, snow, fog, and storms. Both modes include dawn and dusk, and the send button follows the selected artwork.

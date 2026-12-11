@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Two small provider files read and hashed at the Node adapter boundary, once per update check.
+// oxlint-disable effecttsgo/node-builtin-import -- Two small provider files read and hashed at the Node adapter boundary, once per update check.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

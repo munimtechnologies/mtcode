@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 // Effect has no inflate, and Azure's blob batch only comes as a deflate zip.
 import * as NodeZlib from "node:zlib";
 

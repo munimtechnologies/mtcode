@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - e2e harness: spawns and drives the dev server as a child process.
+// oxlint-disable effecttsgo/node-builtin-import -- e2e harness: spawns and drives the dev server as a child process.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

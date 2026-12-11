@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Speech Rule Engine is required from disk, beside its rule files.
+// oxlint-disable effecttsgo/node-builtin-import -- Speech Rule Engine is required from disk, beside its rule files.
 import * as NodeModule from "node:module";
 import type { SpeechMathRequest } from "@t3tools/contracts";
 import { speakTex } from "@t3tools/shared/read-aloud";

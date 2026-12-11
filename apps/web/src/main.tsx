@@ -7,7 +7,7 @@ import "./index.css";
 import { trackKeyboardLayout } from "./keyboardLayout";
 import { ConnectProvidersRoot, useConnectProviders } from "./cloud/connectProviderContext";
 import { providerHasRelay } from "./cloud/connectProviders";
-import { hasClerkPublicConfig } from "./cloud/publicConfig";
+import { hasClerkPublicConfig, resolveCloudPublicConfig } from "./cloud/publicConfig";
 import { isElectron } from "./env";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
@@ -25,12 +25,15 @@ const router = startAppServices();
 // users.
 const ConnectClerkGate = React.lazy(() => import("./components/clerk/ConnectClerkGate"));
 
-const envClerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
+// Env vars first, then the desktop build's bundled Connect deployment (upstream #51174).
+const cloudConfig = resolveCloudPublicConfig();
+const configuredClerkPublishableKey = cloudConfig.clerkPublishableKey ?? undefined;
+const configuredClerkEnabled = hasClerkPublicConfig(cloudConfig);
 
 function ClerkGate({ children }: { readonly children: React.ReactNode }) {
   const { embedded } = useConnectProviders();
-  const publishableKey = embedded?.clerkPublishableKey ?? envClerkPublishableKey;
-  const enableClerk = Boolean(publishableKey && (embedded || hasClerkPublicConfig()));
+  const publishableKey = embedded?.clerkPublishableKey ?? configuredClerkPublishableKey;
+  const enableClerk = Boolean(publishableKey && (embedded || configuredClerkEnabled));
   const wrapRelay = Boolean(embedded && providerHasRelay(embedded));
 
   if (!enableClerk || !publishableKey) {
@@ -56,10 +59,9 @@ const app = <AppRoot router={router} />;
 // commit too, so the boot splash holds until real UI paints (same reasoning as
 // the route chunks below). An embedded provider that enables Clerk later goes
 // through the gate's Suspense boundary instead.
-const clerkGateModule =
-  envClerkPublishableKey && hasClerkPublicConfig()
-    ? import("./components/clerk/ConnectClerkGate")
-    : null;
+const clerkGateModule = configuredClerkEnabled
+  ? import("./components/clerk/ConnectClerkGate")
+  : null;
 
 const initialRouteLoad = router.load();
 if (isElectron) {

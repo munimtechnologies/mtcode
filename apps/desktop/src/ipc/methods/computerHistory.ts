@@ -1,5 +1,5 @@
-// @effect-diagnostics preferSchemaOverJson:off
-// @effect-diagnostics tryCatchInEffectGen:off
+// oxlint-disable effecttsgo/prefer-schema-over-json
+// oxlint-disable effecttsgo/try-catch-in-effect-gen
 import {
   ComputerHistoryClearScope,
   ComputerHistoryStatusSchema,

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- SQLite integration coverage needs a real temporary file.
+// oxlint-disable effecttsgo/node-builtin-import -- SQLite integration coverage needs a real temporary file.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

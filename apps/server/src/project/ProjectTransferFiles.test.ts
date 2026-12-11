@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - exercises the filesystem transfer boundary with disposable checkouts.
+// oxlint-disable effecttsgo/node-builtin-import -- exercises the filesystem transfer boundary with disposable checkouts.
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - resolves icon files on disk from the Electron main process, outside any Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- resolves icon files on disk from the Electron main process, outside any Effect runtime.
 /**
  * Runtime app icon.
  *

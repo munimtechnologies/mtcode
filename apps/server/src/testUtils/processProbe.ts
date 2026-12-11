@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalDateInEffect:off globalTimers:off - test-only probes of the host process table and of fixture processes after their parent exits.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-date-in-effect, effecttsgo/global-timers -- test-only probes of the host process table, polled on native time.
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 import * as Deferred from "effect/Deferred";

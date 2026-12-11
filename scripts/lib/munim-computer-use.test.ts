@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - fixture archives on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- fixture archives on disk.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

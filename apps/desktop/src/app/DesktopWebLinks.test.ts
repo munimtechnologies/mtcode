@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Stands in for an Electron webContents.
+// oxlint-disable effecttsgo/node-builtin-import -- Stands in for an Electron webContents.
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeEvents from "node:events";
 import * as Effect from "effect/Effect";

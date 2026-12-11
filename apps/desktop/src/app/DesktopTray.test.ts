@@ -86,6 +86,8 @@ const makeDesktopWindowLayer = (onRevealOrCreateMain?: () => Effect.Effect<void>
     zoomMain: () => Effect.void,
     runMainContentsCommand: () => Effect.void,
     syncAppearance: Effect.void,
+    allowThreadPopout: () => Effect.void,
+    revealThreadPopout: () => Effect.void,
   } satisfies DesktopWindow.DesktopWindow["Service"]);
 
 describe("DesktopTray", () => {

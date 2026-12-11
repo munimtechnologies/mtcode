@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalFetch:off extendsNativeError:off - release fetch/verify/extract is plain file work, run outside any Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-fetch, effecttsgo/extends-native-error -- release fetch/verify/extract is plain file work, run outside any Effect runtime.
 /**
  * Fetch, verify and stage munim-computer-use, the desktop-control MCP server
  * MT Code ships (github.com/munimtechnologies/munim-computer-use).

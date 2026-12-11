@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 /**
  * MT Code: the fork's Monitor toolkit (`monitor_start` / `monitor_unsubscribe`)
  * for Codex sessions under orchestration-v2.

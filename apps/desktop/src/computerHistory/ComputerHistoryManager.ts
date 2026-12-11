@@ -1,6 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalDate:off
-// @effect-diagnostics globalTimers:off - daemon kill timeouts run in imperative Promise helpers, off the Effect runtime
+// oxlint-disable effecttsgo/node-builtin-import
+// oxlint-disable effecttsgo/global-date
+// oxlint-disable effecttsgo/global-timers -- daemon kill timeouts run in imperative Promise helpers, off the Effect runtime
 import { spawn, type ChildProcess } from "node:child_process";
 import * as NodeFs from "node:fs";
 import * as NodePath from "node:path";
@@ -358,23 +358,21 @@ export const make = Effect.gen(function* () {
   };
 
   return ComputerHistoryManager.of({
-    mergePatchSettings: Effect.fn("ComputerHistoryManager.mergePatchSettings")(function (
-      stateDir,
-      persisted,
-      patch,
-    ) {
-      return Effect.tryPromise({
-        try: () => applyPatchSettings(stateDir, persisted, patch),
-        catch: (cause) => {
-          const root = resolveComputerHistoryRoot(stateDir);
-          return new ComputerHistoryOperationError({
-            operation: "mergePatchSettings",
-            root,
-            cause,
-          });
-        },
-      });
-    }),
+    mergePatchSettings: Effect.fn("ComputerHistoryManager.mergePatchSettings")(
+      function (stateDir, persisted, patch) {
+        return Effect.tryPromise({
+          try: () => applyPatchSettings(stateDir, persisted, patch),
+          catch: (cause) => {
+            const root = resolveComputerHistoryRoot(stateDir);
+            return new ComputerHistoryOperationError({
+              operation: "mergePatchSettings",
+              root,
+              cause,
+            });
+          },
+        });
+      },
+    ),
     ensureDaemon: Effect.fn("ComputerHistoryManager.ensureDaemon")(function (stateDir, settings) {
       return runDaemonOp("ensureDaemon", resolveComputerHistoryRoot(stateDir), () =>
         enqueueEnsure(() => ensureDaemonImpl(stateDir, settings)),
@@ -462,27 +460,25 @@ export const make = Effect.gen(function* () {
           }),
       });
     }),
-    removeMemory: Effect.fn("ComputerHistoryManager.removeMemory")(function (
-      stateDir,
-      path,
-      settings,
-    ) {
-      return Effect.tryPromise({
-        try: () => {
-          const effectiveSettings = lastMergedSettings ?? settings;
-          return deleteMemory(resolveComputerHistoryRoot(stateDir), path, {
-            ...(effectiveSettings.mirrorToCodex ? { codexHome: defaultCodexHome() } : {}),
-          });
-        },
-        catch: (cause) =>
-          new ComputerHistoryOperationError({
-            operation: "removeMemory",
-            root: resolveComputerHistoryRoot(stateDir),
-            path,
-            cause,
-          }),
-      });
-    }),
+    removeMemory: Effect.fn("ComputerHistoryManager.removeMemory")(
+      function (stateDir, path, settings) {
+        return Effect.tryPromise({
+          try: () => {
+            const effectiveSettings = lastMergedSettings ?? settings;
+            return deleteMemory(resolveComputerHistoryRoot(stateDir), path, {
+              ...(effectiveSettings.mirrorToCodex ? { codexHome: defaultCodexHome() } : {}),
+            });
+          },
+          catch: (cause) =>
+            new ComputerHistoryOperationError({
+              operation: "removeMemory",
+              root: resolveComputerHistoryRoot(stateDir),
+              path,
+              cause,
+            }),
+        });
+      },
+    ),
     revealMemory: Effect.fn("ComputerHistoryManager.revealMemory")(function (stateDir, path) {
       return Effect.tryPromise({
         try: async () => {

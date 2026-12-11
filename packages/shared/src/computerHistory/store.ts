@@ -1,6 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalDate:off
-// @effect-diagnostics globalRandom:off
+// oxlint-disable effecttsgo/node-builtin-import
+// oxlint-disable effecttsgo/global-date
+// oxlint-disable effecttsgo/global-random
 import * as NodeFs from "node:fs";
 import * as NodeFsPromises from "node:fs/promises";
 import * as NodePath from "node:path";

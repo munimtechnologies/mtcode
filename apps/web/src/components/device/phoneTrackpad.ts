@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off - Canvas-local wheel gesture expiry.
+// oxlint-disable effecttsgo/global-timers -- Canvas-local wheel gesture expiry.
 import {
   phoneWheelNavigation,
   type createPhoneInteraction,
