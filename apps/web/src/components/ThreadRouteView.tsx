@@ -15,7 +15,6 @@ import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { useComposerDraftStore } from "../composerDraftStore";
-import { useRecentThreadsStore } from "../recentThreadsStore";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
@@ -207,15 +206,6 @@ export function ThreadRouteView({
       }
     }
   }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
-
-  const serverThreadShellExists = serverThreadShell !== null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records the visit in the persisted recent-threads store once the thread is listed
-  useEffect(() => {
-    if (target.kind !== "server" || !serverThreadShellExists) {
-      return;
-    }
-    useRecentThreadsStore.getState().recordThreadVisit(scopedThreadKey(target.threadRef));
-  }, [serverThreadShellExists, target]);
 
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;

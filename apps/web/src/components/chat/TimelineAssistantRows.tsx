@@ -54,8 +54,12 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const lineBreaks = shouldPreserveAssistantLineBreaks(messageText);
   const threadRef = ctx.threadRef;
   const agentDirectories = () =>
-    ctx.threadRef && row.projectedItem
-      ? agentWorkingDirectories(readThreadTurnItems(ctx.threadRef), row.projectedItem)
+    ctx.threadRef && row.projectedItem && ctx.markdownCwd
+      ? agentWorkingDirectories(
+          readThreadTurnItems(ctx.threadRef),
+          row.projectedItem,
+          ctx.markdownCwd,
+        )
       : [];
 
   return (

@@ -11,7 +11,7 @@ layer("086_QueuedTurnInputIndex", (it) => {
   it.effect("keeps a user message with a malformed payload migratable and writable", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 85 });
+      yield* runMigrations({ toMigrationInclusive: 94 });
       const insertUserMessage = (id: string) => sql`
         INSERT INTO orchestration_v2_projection_turn_items (
           turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json

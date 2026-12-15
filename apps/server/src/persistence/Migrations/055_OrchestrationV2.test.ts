@@ -15,7 +15,7 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         migrationManifest.map(([id]) => id),
-        Array.from({ length: 144 }, (_, index) => index + 1),
+        Array.from({ length: 155 }, (_, index) => index + 1),
       );
     }),
   );
@@ -110,6 +110,17 @@ layer("055_OrchestrationV2", (it) => {
         [142, "StripStoredToolOutputImageBytes"],
         [143, "RefreshLinkLabelSearchText"],
         [144, "ScheduledTaskGateScript"],
+        [145, "DropUnusedNodeAndTurnItemIndexes"],
+        [146, "EffectClaimIndex"],
+        [147, "ActiveShellIndexDelegatedFrom"],
+        [148, "TurnItemFoldPlanningIndexes"],
+        [149, "LimitRecoveryWakeIndex"],
+        [150, "PendingHandoffIndex"],
+        [151, "ThreadWorktreeLookupIndex"],
+        [152, "IssueThreadIndex"],
+        [153, "ScheduledTaskSendMode"],
+        [154, "SubagentResultTransferIndex"],
+        [155, "EffectOutboxPruneIndex"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
 
@@ -206,6 +217,17 @@ layer("055_OrchestrationV2", (it) => {
         { migration_id: 142, name: "StripStoredToolOutputImageBytes" },
         { migration_id: 143, name: "RefreshLinkLabelSearchText" },
         { migration_id: 144, name: "ScheduledTaskGateScript" },
+        { migration_id: 145, name: "DropUnusedNodeAndTurnItemIndexes" },
+        { migration_id: 146, name: "EffectClaimIndex" },
+        { migration_id: 147, name: "ActiveShellIndexDelegatedFrom" },
+        { migration_id: 148, name: "TurnItemFoldPlanningIndexes" },
+        { migration_id: 149, name: "LimitRecoveryWakeIndex" },
+        { migration_id: 150, name: "PendingHandoffIndex" },
+        { migration_id: 151, name: "ThreadWorktreeLookupIndex" },
+        { migration_id: 152, name: "IssueThreadIndex" },
+        { migration_id: 153, name: "ScheduledTaskSendMode" },
+        { migration_id: 154, name: "SubagentResultTransferIndex" },
+        { migration_id: 155, name: "EffectOutboxPruneIndex" },
       ]);
 
       const tables = yield* sql<{ readonly name: string }>`

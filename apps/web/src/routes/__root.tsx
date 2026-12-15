@@ -36,7 +36,6 @@ import { SnapShotCoordinator } from "../components/desktop/SnapShotCoordinator";
 import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
 import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
-import { RecentThreadsSwitcher } from "../components/RecentThreadsSwitcher";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { isShellLessPage } from "../components/sidebar/mainAppLocation";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
@@ -211,6 +210,7 @@ function RootRouteBranch() {
       <SshPasswordPromptDialog />
       <SnapShotCoordinator />
       <ReopenClosedViewShortcut />
+      {/* Each of these draws in the window the user works in when it opens: see DialogWindow. */}
       <ConfirmDialogHost />
       <DesktopNotificationCoordinator />
       <WorktreeLayoutApprovalDialogHost />
@@ -231,8 +231,9 @@ function RootRouteBranch() {
       {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
       <AppSidebarLayout showSidebar={!isWelcome}>
         <Outlet />
-        <ThreadPopoutHost />
       </AppSidebarLayout>
+      {/* Beside the layout, so a pop-out does not read the main window's sidebar state. */}
+      <ThreadPopoutHost />
     </CommandPalette>
   );
 
@@ -248,7 +249,6 @@ function RootRouteBranch() {
         <>
           {appHosts}
           {appShell}
-          <RecentThreadsSwitcher />
         </>
       ) : (
         <FirstRunGate
@@ -260,7 +260,6 @@ function RootRouteBranch() {
             <EventRouter skipInitialBootstrapNavigation={returningFromWelcome} />
           ) : null}
           {appShell}
-          <RecentThreadsSwitcher />
         </FirstRunGate>
       )}
       {/* Above both shells and the router, so drafts survive navigation, including to /welcome. */}

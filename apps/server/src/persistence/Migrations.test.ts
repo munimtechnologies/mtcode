@@ -17,11 +17,11 @@ import {
 } from "@t3tools/shared/databaseMigrationLog";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
-import { migrationManifest, runMigrations } from "./Migrations.ts";
+import { BUILD_MIGRATION_HEAD, migrationManifest, runMigrations } from "./Migrations.ts";
 
 // Fork: V2 starts at 64 (upstream 55); the fork's own migrations take 55-63.
 const v2Migrations = migrationManifest.filter(([id]) => id >= 64);
-const newerMigrationId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
+const newerMigrationId = BUILD_MIGRATION_HEAD + 1;
 
 const history = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -63,18 +63,17 @@ describe("runMigrations", () => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 63 });
+      // Unknown ids are refused outright, so record this build's own head over the V2 gap.
       yield* sql`
         INSERT INTO effect_sql_migrations (migration_id, name)
-        VALUES (${newerMigrationId}, 'FutureMainMigration')
+        VALUES (${BUILD_MIGRATION_HEAD}, ${migrationManifest.at(-1)![1]})
       `;
       const before = yield* history;
 
       const exit = yield* Effect.exit(runMigrations());
 
       assert.isTrue(Exit.isFailure(exit));
-      for (const [id, name] of v2Migrations) {
-        assert.include(String(exit), `${id}_${name} (recorded: nothing)`);
-      }
+      assert.include(String(exit), "64_OrchestrationV2 (recorded: nothing)");
       assert.deepStrictEqual(yield* history, before);
       assert.strictEqual(yield* v2TableCount, 0);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
@@ -110,9 +109,10 @@ describe("runMigrations", () => {
         v2Migrations,
       );
       assert.deepStrictEqual(
-        steps,
+        steps.map((step) => step && { current: step.current, total: step.total }),
         v2Migrations.map((_, index) => ({ current: index + 1, total: v2Migrations.length })),
       );
+      assert.isTrue(steps.some((step) => step?.long));
       assert.deepStrictEqual(loggedSteps, steps);
       assert.isNull(yield* Ref.get(current));
       assert.deepStrictEqual(
@@ -189,7 +189,7 @@ describe("runMigrations", () => {
       yield* runMigrations({ toMigrationInclusive: 64 });
       yield* sql`
         INSERT INTO effect_sql_migrations (migration_id, name)
-        VALUES (65, 'SiteLocalMigration'), (${newerMigrationId}, 'NewerV2Migration')
+        VALUES (65, 'SiteLocalMigration'), (67, 'WebhookRelayDeliveries')
       `;
       const before = yield* history;
 
@@ -243,35 +243,39 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("upgrades an MT Code database at fork id 142 to 144", () =>
+  it.effect("upgrades an MT Code database at fork id 144 to 155", () =>
     Effect.gen(function* () {
-      yield* runMigrations({ toMigrationInclusive: 142 });
+      yield* runMigrations({ toMigrationInclusive: 144 });
       assert.deepStrictEqual(
         yield* runMigrations(),
-        migrationManifest.filter(([id]) => id > 142),
+        migrationManifest.filter(([id]) => id > 144),
       );
-      assert.strictEqual(migrationManifest.at(-1)?.[0], 144);
+      assert.strictEqual(migrationManifest.at(-1)?.[0], 155);
       assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("still starts after a newer build recorded a later V2 migration", () =>
+  it.effect("rejects unknown migrations but permits a lower partial target", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations();
+      assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: 64 }), []);
       yield* sql`
         INSERT INTO effect_sql_migrations (migration_id, name)
         VALUES (${newerMigrationId}, 'NewerV2Migration')
       `;
 
-      assert.deepStrictEqual(yield* runMigrations(), []);
+      const failure = yield* Effect.flip(runMigrations());
+      assert.equal(failure._tag, "MigrationError");
+      assert.include(failure.message, `${newerMigrationId}_NewerV2Migration`);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
   it.effect("strips image bytes stored before #49136 from tool rows with a viewedImagePath", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 131 });
+      // Fork id 140 is upstream 131; StripStoredToolOutputImageBytes is fork 142.
+      yield* runMigrations({ toMigrationInclusive: 140 });
       const data = "iVBORw0KGgo".padEnd(4096, "A");
       const payload = {
         id: "item-read",

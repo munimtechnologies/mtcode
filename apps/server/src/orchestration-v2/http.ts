@@ -233,12 +233,14 @@ export const layer = HttpApiBuilder.group(
         >[1]["anchorThreadId"],
         deferWork: boolean | DeferredWorkMode = false,
         pruneOffWindowMessages = false,
+        detachPrompt = false,
       ) {
         return yield* threadManagement
           .getThreadSnapshotWindow(threadId, {
             rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
             deferWork,
             pruneOffWindowMessages,
+            detachPrompt,
             userTurnLimit:
               anchorItemId === undefined
                 ? THREAD_HISTORY_PAGE_POLICY.maxUserTurns
@@ -301,35 +303,39 @@ export const layer = HttpApiBuilder.group(
           yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationOperateScope);
           const input = args.payload;
-          const result = yield* ThreadMessageIntake.launchThread({
-            commandId: input.commandId,
-            ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
-            ...(input.reuseExistingThread === undefined
-              ? {}
-              : { reuseExistingThread: input.reuseExistingThread }),
-            projectId: input.projectId,
-            title: input.title,
-            ...(input.generateTitle === undefined ? {} : { generateTitle: input.generateTitle }),
-            modelSelection: input.modelSelection,
-            runtimeMode: input.runtimeMode,
-            interactionMode: input.interactionMode,
-            workspaceStrategy: input.workspaceStrategy,
-            ...(input.initialMessage === undefined
-              ? {}
-              : {
-                  initialMessage: {
-                    ...(input.initialMessage.messageId === undefined
-                      ? {}
-                      : { messageId: input.initialMessage.messageId }),
-                    text: input.initialMessage.text,
-                    attachments: input.initialMessage.attachments,
-                    ...(input.initialMessage.context === undefined
-                      ? {}
-                      : { context: input.initialMessage.context }),
-                  },
-                }),
-            createdBy: "user",
-            creationSource: input.creationSource ?? "server",
+          const result = yield* Effect.gen(function* () {
+            const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+            const workspaceStrategy = yield* threadLaunch.resolveClientWorkspaceStrategy(input);
+            return yield* ThreadMessageIntake.launchThread({
+              commandId: input.commandId,
+              ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
+              ...(input.reuseExistingThread === undefined
+                ? {}
+                : { reuseExistingThread: input.reuseExistingThread }),
+              projectId: input.projectId,
+              title: input.title,
+              ...(input.generateTitle === undefined ? {} : { generateTitle: input.generateTitle }),
+              modelSelection: input.modelSelection,
+              runtimeMode: input.runtimeMode,
+              interactionMode: input.interactionMode,
+              workspaceStrategy,
+              ...(input.initialMessage === undefined
+                ? {}
+                : {
+                    initialMessage: {
+                      ...(input.initialMessage.messageId === undefined
+                        ? {}
+                        : { messageId: input.initialMessage.messageId }),
+                      text: input.initialMessage.text,
+                      attachments: input.initialMessage.attachments,
+                      ...(input.initialMessage.context === undefined
+                        ? {}
+                        : { context: input.initialMessage.context }),
+                    },
+                  }),
+              createdBy: "user",
+              creationSource: input.creationSource ?? "server",
+            });
           }).pipe(
             withIntake,
             Effect.catch((cause) =>
@@ -419,11 +425,13 @@ export const layer = HttpApiBuilder.group(
             undefined,
             deferWork ? (args.query.deferTurns === "1" ? "turn" : true) : false,
             pruneOffWindowMessages,
+            args.query.historyGap === "1",
           ).pipe(traceLocalHandlerWork);
           const bounded = buildBoundedThreadProjection({
             projection: snapshot.projection,
             snapshotSequence: snapshot.snapshotSequence,
             pruneOffWindowMessages,
+            detachedPrompt: snapshot.detachedPrompt,
           });
           const payload = {
             snapshotSequence: snapshot.snapshotSequence,
@@ -491,6 +499,7 @@ export const layer = HttpApiBuilder.group(
                     : args.query.deferWork === "1"
                       ? "deferred"
                       : undefined,
+              args.query.throughStart === "1",
             )
             .pipe(
               Effect.map((page) => {

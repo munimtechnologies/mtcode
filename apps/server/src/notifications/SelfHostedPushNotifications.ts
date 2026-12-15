@@ -22,6 +22,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { makeForegroundWorkTracker } from "../orchestration-v2/foregroundWork.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { shouldPublishAgentAwarenessEvent } from "../relay/AgentAwarenessRelay.ts";
@@ -237,9 +238,12 @@ export const make = Effect.gen(function* () {
   const start: SelfHostedPushNotifications["Service"]["start"] = Effect.fn(
     "SelfHostedPushNotifications.start",
   )(function* () {
+    const isForegroundItem = makeForegroundWorkTracker();
     yield* forkParked(
       Stream.runForEach(threads.streamDomainEvents, (event) =>
-        shouldPublishAgentAwarenessEvent(event) ? worker.enqueue(event.threadId) : Effect.void,
+        shouldPublishAgentAwarenessEvent(event, isForegroundItem(event))
+          ? worker.enqueue(event.threadId)
+          : Effect.void,
       ),
     );
   });

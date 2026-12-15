@@ -7,6 +7,7 @@ import {
 } from "react";
 import { SearchOptionButton } from "~/components/search/SearchOptionButton";
 import { TerminalActionButton } from "~/components/TerminalActionButton";
+import { findStepFromShortcut } from "~/keybindings";
 import { cn } from "~/lib/utils";
 
 export interface TerminalSearchBarProps {
@@ -41,6 +42,7 @@ export function TerminalSearchBar(props: TerminalSearchBarProps) {
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const nativeEvent = event.nativeEvent;
+    const step = findStepFromShortcut(nativeEvent);
     if (nativeEvent.key === "Escape") {
       props.onClose();
     } else if (props.isFindShortcut(nativeEvent)) {
@@ -48,6 +50,8 @@ export function TerminalSearchBar(props: TerminalSearchBarProps) {
       inputRef.current?.select();
     } else if (nativeEvent.key === "Enter" && event.target === inputRef.current) {
       (nativeEvent.shiftKey ? props.onPrevious : props.onNext)();
+    } else if (step !== null) {
+      (step === -1 ? props.onPrevious : props.onNext)();
     } else {
       return;
     }

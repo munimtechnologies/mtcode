@@ -51,7 +51,7 @@ const makeElectronAppLayer = (onQuit?: () => Effect.Effect<void>) =>
     systemLocale: Effect.succeed("en-US"),
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     whenReady: Effect.void,
-    requestSingleInstanceLock: Effect.succeed(true),
+    requestSingleInstanceLock: () => Effect.succeed(true),
     quit: onQuit ? onQuit() : Effect.void,
     exit: () => Effect.void,
     relaunch: () => Effect.void,
@@ -88,6 +88,7 @@ const makeDesktopWindowLayer = (onRevealOrCreateMain?: () => Effect.Effect<void>
     syncAppearance: Effect.void,
     allowThreadPopout: () => Effect.void,
     revealThreadPopout: () => Effect.void,
+    threadPopout: () => Effect.succeedNone,
   } satisfies DesktopWindow.DesktopWindow["Service"]);
 
 describe("DesktopTray", () => {

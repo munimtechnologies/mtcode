@@ -51,6 +51,7 @@ import { useFileDownload } from "./useFileDownload";
 import { useProjectPathSearch } from "~/state/queries";
 import type { FileTabMode } from "~/rightPanelStore";
 import { isMacPlatform } from "~/lib/utils";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { type PreviewAction, subscribePreviewAction } from "../preview/previewActionBus";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
@@ -389,8 +390,9 @@ export default function FileBrowserPanel({
   const allDirectoriesExpanded = useFileTreeSelector(model, (currentModel) =>
     areAllDirectoriesExpanded(currentModel, expandableDirectoryPaths),
   );
+  const collapsesAll = expandAll || allDirectoriesExpanded;
   const toggleAllDirectories = () => {
-    const expanded = !(expandAll || allDirectoriesExpanded);
+    const expanded = !collapsesAll;
     setExpandAll(expanded);
     setAllDirectoriesExpanded(
       model,
@@ -407,6 +409,7 @@ export default function FileBrowserPanel({
     searchInputRef.current?.focus();
     searchInputRef.current?.select();
   };
+  const view = useOwnerWindow();
   const onPanelAction = useEffectEvent((action: PreviewAction) => {
     // Hidden panel tabs stay mounted; only the visible Files tab answers.
     if (action === "find" && searchInputRef.current?.getClientRects().length) focusSearch();
@@ -414,8 +417,8 @@ export default function FileBrowserPanel({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the panel find command, which fires while focus is anywhere in the right panel
   useEffect(() => {
     if (!answersPanelFind) return;
-    return subscribePreviewAction(onPanelAction);
-  }, [answersPanelFind]);
+    return subscribePreviewAction(onPanelAction, view);
+  }, [answersPanelFind, view]);
   const expandedPathsRef = useRef(new Set<string>());
   const expansionRoot = `${environmentId}:${cwd}`;
   // Folders expanded when the panel last unmounted; each reopens once lazy loading lists it.
@@ -688,21 +691,13 @@ export default function FileBrowserPanel({
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                aria-label={
-                  expandAll || allDirectoriesExpanded
-                    ? gt`Collapse all folders`
-                    : gt`Expand all folders`
-                }
+                aria-label={collapsesAll ? gt`Collapse all folders` : gt`Expand all folders`}
                 onClick={toggleAllDirectories}
               />
             }
-            label={
-              expandAll || allDirectoriesExpanded
-                ? gt`Collapse all folders`
-                : gt`Expand all folders`
-            }
+            label={collapsesAll ? gt`Collapse all folders` : gt`Expand all folders`}
           >
-            {allDirectoriesExpanded ? (
+            {collapsesAll ? (
               <ChevronsDownUpIcon className="size-3.5" />
             ) : (
               <ChevronsUpDownIcon className="size-3.5" />

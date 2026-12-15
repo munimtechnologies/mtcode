@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isElementOfAnyWindow, useOwnerWindow } from "../../lib/ownerWindow";
 import { isInSideChatPane } from "../../lib/sideChatPane";
 import type { AssistantCitationRequest, AssistantCitationTarget } from "./AssistantCitationSource";
 import type { CitationPhase } from "./citationProcedure";
@@ -20,8 +21,8 @@ interface CitationNavigation {
   readonly activate: () => void;
   /** Stops this activation for good once another one (or none) replaces it. */
   readonly retire: () => void;
-  /** Listens for user navigation that stops this activation's pending scroll. */
-  readonly attachDismissal: (viewport: HTMLElement | null) => () => void;
+  /** Listens in `doc`, the chat's own window, for navigation that stops the pending scroll. */
+  readonly attachDismissal: (viewport: HTMLElement | null, doc: Document) => () => void;
 }
 
 interface CitationSettlement {
@@ -45,6 +46,7 @@ export function useAssistantCitationTarget({
   viewport: HTMLElement | null;
   onManualNavigation: () => void;
 }) {
+  const view = useOwnerWindow();
   const [settlement, setSettlement] = useState<CitationSettlement | null>(null);
   const [listLoaded, setListLoaded] = useState(false);
   const onListLoad = () => setListLoaded(true);
@@ -81,16 +83,17 @@ export function useAssistantCitationTarget({
       activationRef.current.dismissed = true;
       activationRef.current.cancelScroll?.();
     };
-    const attachDismissal = (citationViewport: HTMLElement | null) => {
+    const attachDismissal = (citationViewport: HTMLElement | null, doc: Document) => {
       // User navigation stops a pending citation scroll; Escape dismisses it outright.
       const dismiss = (onlyPending: boolean) => {
         const activation = activationRef.current;
-        if (activation.dismissed || (onlyPending && (activation.scrolled || done))) return;
+        if (activation.dismissed || (onlyPending && (activation.scrolled || done))) return false;
         activation.dismissed = true;
         activation.cancelScroll?.();
         if (!activation.scrolled && !done) onManualNavigation();
         done = true;
         setSettlement({ target, dismissed: true });
+        return true;
       };
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.isComposing || event.keyCode === 229) return;
@@ -98,13 +101,16 @@ export function useAssistantCitationTarget({
           // Find in Thread closes on window bubble after this document listener.
           if (!event.defaultPrevented) {
             const inSideChat = isInSideChatPane(event.target);
-            const findBars = document.querySelectorAll("[data-thread-find-bar]");
+            const findBars = doc.querySelectorAll("[data-thread-find-bar]");
             if (Array.from(findBars).some((bar) => isInSideChatPane(bar) === inSideChat)) return;
           }
-          dismiss(false);
+          const bareEscape = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+          if (dismiss(false) && bareEscape) {
+            event.preventDefault();
+          }
         } else if (
           CITATION_SCROLL_KEYS.has(event.key) &&
-          event.target instanceof Node &&
+          isElementOfAnyWindow(event.target) &&
           citationViewport?.contains(event.target)
         ) {
           dismiss(true);
@@ -113,14 +119,16 @@ export function useAssistantCitationTarget({
       const onWheel = (event: WheelEvent) => {
         if (event.deltaY !== 0) dismiss(true);
       };
-      const onNavigation = () => dismiss(true);
-      document.addEventListener("keydown", onKeyDown);
-      document.addEventListener("pointerdown", onNavigation, true);
+      const onNavigation = () => {
+        dismiss(true);
+      };
+      doc.addEventListener("keydown", onKeyDown);
+      doc.addEventListener("pointerdown", onNavigation, true);
       citationViewport?.addEventListener("wheel", onWheel, { passive: true });
       citationViewport?.addEventListener("touchmove", onNavigation, { passive: true });
       return () => {
-        document.removeEventListener("keydown", onKeyDown);
-        document.removeEventListener("pointerdown", onNavigation, true);
+        doc.removeEventListener("keydown", onKeyDown);
+        doc.removeEventListener("pointerdown", onNavigation, true);
         citationViewport?.removeEventListener("wheel", onWheel);
         citationViewport?.removeEventListener("touchmove", onNavigation);
       };
@@ -139,6 +147,13 @@ export function useAssistantCitationTarget({
     activatedRef.current = current;
     current?.activate();
   }, [current]);
+  let settled = current !== null && settlement?.target === current.target ? settlement : null;
+  if (suspended && current !== null && settled === null) {
+    settled = { target: current.target, dismissed: true };
+    setSettlement(settled);
+  }
+  const phaseFailed = phase?._tag === "failed";
+  const canDismiss = !phaseFailed && settled?.dismissed !== true;
   // Escape and pointerdown dismiss before the viewport mounts; the viewport
   // listeners join once it exists. A suspended citation is already dismissed.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document and viewport listeners that dismiss the pending citation scroll, or retires it while suspended
@@ -147,19 +162,14 @@ export function useAssistantCitationTarget({
       current?.retire();
       return;
     }
-    return current?.attachDismissal(viewport);
-  }, [current, suspended, viewport]);
+    return canDismiss ? current?.attachDismissal(viewport, view.document) : undefined;
+  }, [canDismiss, current, suspended, view, viewport]);
 
-  let settled = current !== null && settlement?.target === current.target ? settlement : null;
-  if (suspended && current !== null && settled === null) {
-    settled = { target: current.target, dismissed: true };
-    setSettlement(settled);
-  }
   const target =
     current !== null && phase?._tag === "ready" && listLoaded && settled?.dismissed !== true
       ? current.target
       : null;
-  const positioning = current !== null && phase?._tag !== "failed" && settled === null;
+  const positioning = current !== null && !phaseFailed && settled === null;
 
   return {
     target,

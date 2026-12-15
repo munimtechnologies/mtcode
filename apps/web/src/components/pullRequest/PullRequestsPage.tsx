@@ -5,6 +5,8 @@ import {
   applyPullRequestFilterChange,
   pullRequestMenuFilters,
 } from "@t3tools/client-runtime/pull-request-query";
+import { parsePullRequestReference } from "@t3tools/client-runtime/pull-request-link-input";
+import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
 import { Spinner } from "~/components/ui/spinner";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -158,6 +160,7 @@ import {
 import { useSidebarProjectGroups } from "~/hooks/useSidebarProjectGroups";
 import {
   pullRequestEnvironment,
+  withObservedMergeability,
   usePullRequestHostList,
   usePullRequestList,
   usePullRequestListStats,
@@ -170,6 +173,7 @@ import {
 import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
 import { primaryServerKeybindingsAtom, primaryServerProvidersAtom } from "~/state/server";
+import { pullRequestLinkPanelTarget } from "~/lib/openPullRequestLink";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 import {
   rememberPullRequestHosts,
@@ -233,7 +237,8 @@ function usePendingListEntries(
           reader = heldPullRequestListEntriesAtom(entry.environmentId, input, [entry]);
           readers.set(key, reader);
         }
-        return AsyncResult.getOrElse(get(reader), () => []);
+        const [row] = AsyncResult.getOrElse(get(reader), () => []);
+        return row === undefined ? [] : [withObservedMergeability(get, entry.environmentId, row)];
       }),
     ),
   );
@@ -248,6 +253,7 @@ export function PullRequestsPage() {
     sort === "ready" || sort === "largest" || sort === "smallest" ? "eager" : "visible";
   const navigate = useNavigate({ from: "/pull-requests" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const [hostReads, setHostReads] = useState<ReadonlyMap<EnvironmentId, PullRequestHostRead>>(
     () => new Map(),
   );
@@ -357,7 +363,6 @@ export function PullRequestsPage() {
   // chosen for writing code and is the reader's scarcest quota; ranking is bulk classification
   // over titles, and it is configurable in Settings for anyone who wants it to be something else.
   const rankingSettings = usePrimarySettings();
-  const rankingEnvironmentId = usePrimaryEnvironmentId();
   const updateRankingSettings = useUpdatePrimarySettings();
   const rankingProviders = useAtomValue(primaryServerProvidersAtom);
   // The reader's own choice where they have made one; otherwise the model the rest of the app
@@ -1566,6 +1571,10 @@ export function PullRequestsPage() {
         sweptKeys = resolveSidebarSweepKeys(orderedKeys, originKey, key, canClose);
         setCloseSweepKeys(new Set(sweptKeys));
       };
+      const pointerOutsideList = (point: { x: number; y: number }) => {
+        const bounds = scrollRef.current?.getBoundingClientRect();
+        return bounds !== undefined && (point.x < bounds.left || point.x > bounds.right);
+      };
       // Only while a sweep runs: Escape ends it, ahead of any other scope that would also take it.
       const releaseEscape = registerCommands(
         {},
@@ -1589,6 +1598,15 @@ export function PullRequestsPage() {
             if (closeSensorRef.current === sensor) closeSensorRef.current = null;
             setCloseSweepKeys(new Set());
           },
+          // Leaving the list backs out of the press: show no sweep, and a release there closes nothing.
+          onMove: (point) => {
+            if (!pointerOutsideList(point)) return false;
+            targetKey = null;
+            sweptKeys = [];
+            setCloseSweepKeys(new Set());
+            return true;
+          },
+          onDrop: pointerOutsideList,
         },
         onPending: () => {},
         onStart: () => sweepTo(originKey),
@@ -1712,6 +1730,42 @@ export function PullRequestsPage() {
     });
   };
 
+  // A pasted pull request URL opens it, as a click on that link would, instead of searching its text.
+  const openPullRequestReference = (query: string) => {
+    const reference = parsePullRequestReference(query);
+    if (reference === null || rightPanelRef === null) return false;
+    const target = pullRequestLinkPanelTarget({
+      url: reference,
+      environmentId: scopedEnvironmentId ?? undefined,
+      projectId: scopedProjectId,
+      primaryEnvironmentId,
+      lendHostProject: true,
+    });
+    if (target === null) return false;
+    const selection = {
+      environmentId: target.project.environmentId,
+      projectId: target.project.id,
+      repository: target.repository,
+      number: target.number,
+      ...(target.host === undefined ? {} : { host: target.host }),
+    };
+    useRightPanelStore.getState().openPullRequest(rightPanelRef, {
+      ...selection,
+      url: reference,
+      ...(parsePullRequestAnchor(reference) === null ? {} : { revealUrl: reference }),
+    });
+    writePullRequestListPreferences(pullRequestListPreferences({ ...search, q: undefined }));
+    updateSearch({
+      q: undefined,
+      repository: selection.repository,
+      number: selection.number,
+      selectedProjectId: selection.projectId,
+      selectedEnvironmentId: selection.environmentId,
+      selectedHost: selection.host,
+    });
+    return true;
+  };
+
   const searchInput = (
     <PullRequestSearchInput
       value={search.q ?? ""}
@@ -1719,7 +1773,7 @@ export function PullRequestsPage() {
       placeholder={gt`Search pull requests, or label:bug`}
       busy={typedQuery.length > 0 && (!querySettled || showingCarried)}
       onChange={(query) => updateListScope({ q: query || undefined })}
-      onSubmit={submitQuery}
+      onSubmit={(query) => openPullRequestReference(query) || submitQuery(query)}
     />
   );
   const panelToggleControls = (
@@ -1860,7 +1914,7 @@ export function PullRequestsPage() {
                   they disagree with the order or run that model out of quota. */}
               <span className="ml-auto">
                 <ProviderModelPicker
-                  environmentId={rankingEnvironmentId}
+                  environmentId={primaryEnvironmentId}
                   activeInstanceId={rankingModel.instanceId}
                   model={rankingModel.model}
                   lockedProvider={null}

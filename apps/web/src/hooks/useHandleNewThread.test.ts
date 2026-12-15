@@ -194,12 +194,6 @@ vi.mock("@t3tools/client-runtime/environment", async (importOriginal) => ({
   scopeProjectRef: (environmentId: string, projectId: string) => ({ environmentId, projectId }),
   scopeThreadRef: (environmentId: string, threadId: string) => ({ environmentId, threadId }),
 }));
-// client-runtime builds schemas out of contracts at import time, so the mock
-// keeps the real module and overrides only the constant this test pins.
-vi.mock("@t3tools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@t3tools/contracts")>()),
-  DEFAULT_RUNTIME_MODE: "default",
-}));
 vi.mock("@t3tools/shared/projectSettings", () => ({
   resolveProjectSettings: (
     settings: Record<string, unknown>,

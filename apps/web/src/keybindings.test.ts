@@ -12,6 +12,7 @@ import {
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import {
+  findStepFromShortcut,
   formatShortcutLabel,
   isRichTextBoldShortcut,
   isSidebarToggleShortcut,
@@ -24,7 +25,6 @@ import {
   shortcutLabelForCommand,
   terminalNavigationShortcutData,
   threadJumpCommandForIndex,
-  recentThreadsDirectionFromCommand,
   threadJumpIndexFromCommand,
   threadTraversalDirectionFromCommand,
   type ShortcutEventLike,
@@ -194,30 +194,6 @@ const DEFAULT_BINDINGS = compile([
   { shortcut: modShortcut("[", { shiftKey: true }), command: "thread.previous" },
   { shortcut: modShortcut("]", { shiftKey: true }), command: "thread.next" },
   {
-    shortcut: {
-      key: "tab",
-      metaKey: false,
-      ctrlKey: true,
-      shiftKey: false,
-      altKey: false,
-      modKey: false,
-    },
-    command: "recentThreads.next",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
-  },
-  {
-    shortcut: {
-      key: "tab",
-      metaKey: false,
-      ctrlKey: true,
-      shiftKey: true,
-      altKey: false,
-      modKey: false,
-    },
-    command: "recentThreads.previous",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
-  },
-  {
     shortcut: modShortcut("c", { shiftKey: true }),
     command: "thread.copyReference",
     whenAst: whenNot(whenIdentifier("terminalFocus")),
@@ -315,34 +291,6 @@ describe("thread navigation helpers", () => {
     assert.strictEqual(threadTraversalDirectionFromCommand("thread.next"), "next");
     assert.isNull(threadTraversalDirectionFromCommand("thread.jump.1"));
     assert.isNull(threadTraversalDirectionFromCommand(null));
-  });
-
-  it("maps recent-thread commands to directions", () => {
-    assert.strictEqual(recentThreadsDirectionFromCommand("recentThreads.next"), "next");
-    assert.strictEqual(recentThreadsDirectionFromCommand("recentThreads.previous"), "previous");
-    assert.isNull(recentThreadsDirectionFromCommand("thread.next"));
-    assert.isNull(recentThreadsDirectionFromCommand(null));
-  });
-
-  it("resolves ctrl+tab to recent-thread cycling on every platform", () => {
-    const forward = event({ key: "Tab", ctrlKey: true });
-    const backward = event({ key: "Tab", ctrlKey: true, shiftKey: true });
-    for (const platform of ["MacIntel", "Win32"]) {
-      assert.strictEqual(
-        resolveShortcutCommand(forward, DEFAULT_BINDINGS, { platform }),
-        "recentThreads.next",
-      );
-      assert.strictEqual(
-        resolveShortcutCommand(backward, DEFAULT_BINDINGS, { platform }),
-        "recentThreads.previous",
-      );
-    }
-    assert.isNull(
-      resolveShortcutCommand(forward, DEFAULT_BINDINGS, {
-        platform: "MacIntel",
-        context: { terminalFocus: true },
-      }),
-    );
   });
 
   it("shows jump hints only when configured modifiers match", () => {
@@ -476,33 +424,23 @@ describe("bracket shortcuts on Japanese (JIS) keyboards", () => {
   // Chromium on a JIS keyboard reports the "[" key as code BracketRight and "]" as Backslash.
   const options = { platform: "MacIntel", context: { isDesktop: true } };
 
-  it("resolves Cmd+Shift+[ to thread.previous", () => {
-    const input = event({ key: "[", code: "BracketRight", metaKey: true, shiftKey: true });
-    assert.strictEqual(
-      resolveShortcutCommand(input, DEFAULT_RESOLVED_KEYBINDINGS, options),
-      "thread.previous",
-    );
-  });
-
-  it("resolves Cmd+[ to navigation.back", () => {
-    const input = event({ key: "[", code: "BracketRight", metaKey: true });
-    assert.strictEqual(
-      resolveShortcutCommand(input, DEFAULT_RESOLVED_KEYBINDINGS, options),
-      "navigation.back",
-    );
-  });
-
-  // With Shift held the same JIS keys report "{" and "}"; Brazilian ABNT2 uses these codes too.
+  // With Shift held off macOS the same JIS keys report "{" and "}"; Brazilian ABNT2 uses these codes too.
   it.each([
-    ["Win32", "{", "BracketRight", "thread.previous"],
-    ["Linux x86_64", "}", "Backslash", "thread.next"],
-  ] as const)("resolves %s Mod+Shift+%s at %s to %s", (platform, key, code, command) => {
-    const input = event({ key, code, ctrlKey: true, shiftKey: true });
-    assert.strictEqual(
-      resolveShortcutCommand(input, DEFAULT_RESOLVED_KEYBINDINGS, { ...options, platform }),
-      command,
-    );
-  });
+    ["MacIntel", "[", "BracketRight", true, "thread.previous"],
+    ["MacIntel", "[", "BracketRight", false, "navigation.back"],
+    ["Win32", "{", "BracketRight", true, "thread.previous"],
+    ["Linux x86_64", "}", "Backslash", true, "thread.next"],
+  ] as const)(
+    "resolves %s Mod+%s at %s (Shift: %s) to %s",
+    (platform, key, code, shiftKey, command) => {
+      const mac = platform === "MacIntel";
+      const input = event({ key, code, metaKey: mac, ctrlKey: !mac, shiftKey });
+      assert.strictEqual(
+        resolveShortcutCommand(input, DEFAULT_RESOLVED_KEYBINDINGS, { ...options, platform }),
+        command,
+      );
+    },
+  );
 });
 
 describe("model picker navigation helpers", () => {
@@ -648,6 +586,19 @@ describe("resolveChatShortcutCommand", () => {
 });
 
 describe("resolveShortcutCommand", () => {
+  it("keeps the two effort shortcuts distinct on French AZERTY and Dvorak", () => {
+    const resolve = (code: string, key: string) =>
+      resolveShortcutCommand(
+        event({ code, key, ctrlKey: true, shiftKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        { platform: "MacIntel", context: { composerFocus: true, editableFocus: true } },
+      );
+    assert.equal(resolve("Comma", "."), "composer.decreaseEffort");
+    assert.equal(resolve("Period", "/"), "composer.increaseEffort");
+    assert.equal(resolve("KeyW", "<"), "composer.decreaseEffort");
+    assert.equal(resolve("KeyE", ">"), "composer.increaseEffort");
+  });
+
   it("matches punctuation shortcuts by physical key across keyboard layouts", () => {
     const keybindings = compile([
       { shortcut: modShortcut("'", { shiftKey: true }), command: "diff.toggle" },
@@ -940,5 +891,18 @@ describe("current chat search shortcut", () => {
         "projectSearch.toggle",
       );
     }
+  });
+});
+
+describe("findStepFromShortcut", () => {
+  it("steps with Cmd+G on macOS and Ctrl+G elsewhere", () => {
+    assert.strictEqual(findStepFromShortcut(event({ key: "g", metaKey: true }), "MacIntel"), 1);
+    assert.strictEqual(
+      findStepFromShortcut(event({ key: "G", metaKey: true, shiftKey: true }), "MacIntel"),
+      -1,
+    );
+    assert.isNull(findStepFromShortcut(event({ key: "g", ctrlKey: true }), "MacIntel"));
+    assert.strictEqual(findStepFromShortcut(event({ key: "g", ctrlKey: true }), "Win32"), 1);
+    assert.isNull(findStepFromShortcut(event({ key: "g", metaKey: true }), "Win32"));
   });
 });

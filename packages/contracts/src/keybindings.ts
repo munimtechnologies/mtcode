@@ -40,10 +40,13 @@ const THREAD_KEYBINDING_COMMANDS = [
   "thread.editQueuedMessage",
   "thread.previous",
   "thread.next",
+  "thread.recent.next",
+  "thread.recent.previous",
   "thread.copyReference",
   "thread.search",
   "thread.settle",
   "thread.pin",
+  "thread.popout",
   "thread.regenerateTitle",
   "thread.undo",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
@@ -125,6 +128,8 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "usage.period.quarter",
   ...MODEL_PICKER_KEYBINDING_COMMANDS,
   ...THREAD_KEYBINDING_COMMANDS,
+  // MT Code legacy aliases of thread.recent.*: saved keybindings files still name them, and the
+  // recent-thread switcher handles both spellings.
   "recentThreads.next",
   "recentThreads.previous",
 ] as const;

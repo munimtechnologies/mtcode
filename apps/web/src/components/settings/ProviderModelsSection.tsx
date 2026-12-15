@@ -626,6 +626,7 @@ export function ProviderModelsSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {showFilter ? (
           <Input
+            dir="auto"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             onKeyDown={(event) => {
@@ -926,6 +927,7 @@ function ProviderModelRow({
             }
           >
             <span
+              dir="auto"
               className={cn(
                 "max-w-full shrink-0 truncate text-xs",
                 isHidden ? "text-muted-foreground" : "text-foreground/90",
@@ -940,7 +942,7 @@ function ProviderModelRow({
             ) : null}
           </TooltipTrigger>
           <TooltipPopup side="top" align="start">
-            <div>{model.name}</div>
+            <div dir="auto">{model.name}</div>
             {model.name !== model.slug ? (
               <code className="font-mono text-2xs text-muted-foreground">{model.slug}</code>
             ) : null}
