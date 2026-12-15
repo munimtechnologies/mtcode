@@ -1,27 +1,27 @@
 {
   "$comment": "Desktop-control MCP server MT Code ships, from github.com/munimtechnologies/munim-computer-use. The desktop build fetches these release assets and refuses to run while any value still says FILL-AT-RELEASE: publish the munim-computer-use release (with the embedding support from munim-computer-use PR #3) first, then copy its version and SHA256SUMS here.",
   "repository": "munimtechnologies/munim-computer-use",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "assets": {
     "darwin-universal": {
       "name": "munim-computer-use-macos-universal.zip",
-      "sha256": "5ca8e3742b828700ba570e7975860ddad5989cf590e83f4a4329543bf16f9261"
+      "sha256": "616d206bf26dffd580fa0e52f78215f5a352c0b74b0bebee8cda64d19f1caf07"
     },
     "win32-x64": {
       "name": "munim-computer-use-windows-x64.zip",
-      "sha256": "0fcd8aac9f5f661a0b6b73f02ae053884e892bc1a9d44890c9448cfda86b8619"
+      "sha256": "4ee93a193b3e588939c040db3449c2c218781c4374800950079c5b9e8af8d760"
     },
     "linux-x64": {
       "name": "munim-computer-use-linux-x64.tar.gz",
-      "sha256": "1f619d7c574400c66bebcfa7352e3545d48489391aa75b64351567827b9eadbc"
+      "sha256": "4390ccf5313f571786471753d808f7e73ab1f031fa81109ed25f1056acfea295"
     },
     "linux-arm64": {
       "name": "munim-computer-use-linux-arm64.tar.gz",
-      "sha256": "94ec386ab6f2e1e2ac7352170994611392adfe5fccd0c021ac590b784a1e667d"
+      "sha256": "24c847a762c74711deb9df210119d412d649e4a39b030b291445093dd141ec94"
     },
     "chrome-extension": {
       "name": "munim-computer-use-chrome-extension.zip",
-      "sha256": "ca962860e0d8c02b0473fe3794f212a269ef849dc138b501df6bc427f07903b4"
+      "sha256": "754ced608a7e82f506c10da86e15e00ffc082c639deec67f7297a305d3fec37d"
     }
   }
 }
