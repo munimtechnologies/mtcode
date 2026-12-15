@@ -28,11 +28,9 @@ import * as Equal from "effect/Equal";
 import * as Cause from "effect/Cause";
 import * as Struct from "effect/Struct";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { type M, mSource, getMessages, msg } from "gt-react";
 
-import { m } from "../../i18n/messages";
 import { resolveVersionMismatch } from "../../versionSkew";
-
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type ScopedSettingsPatch = ServerSettingsPatch & ClientSettingsPatch;
@@ -322,6 +320,7 @@ export function planScopedSettingsPatch(
   environments: readonly ScopedSettingsEnvironment[],
   patch: ScopedSettingsPatch,
   options?: { readonly deviceOnly?: boolean },
+  m: M = mSource,
 ) {
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const refusesClientKeys = isProjectScope && options?.deviceOnly !== true;
@@ -527,6 +526,7 @@ export function planScopedSettingsClear(
   environments: readonly ScopedSettingsEnvironment[],
   keys: readonly ProjectScopedServerSettingKey[],
   field?: SettingField,
+  m: M = mSource,
 ) {
   const serverWrites =
     scope.kind === "project" || scope.kind === "checkout"
@@ -590,6 +590,7 @@ export function planProjectOverridesClear(
   entries: readonly ProjectOverrideEntry[],
   keys: readonly ProjectScopedServerSettingKey[],
   field?: SettingField,
+  m: M = mSource,
 ) {
   const byId = new Map(environments.map((environment) => [environment.environmentId, environment]));
   const writes = new Map<EnvironmentId, ScopedServerWrite>();
@@ -798,6 +799,7 @@ async function persistScopedSettingsPlan(
 ) {
   if (plan.hasClientWrite) persistClient(plan.clientPatch);
   const results = await Promise.allSettled(plan.serverWrites.map(persistWrite));
+  const m = await getMessages();
   // A queued write is replanned before it is sent, so judge the write that was sent.
   const writes = results.map((result, index) =>
     result.status === "fulfilled" ? result.value.write : plan.serverWrites[index]!,

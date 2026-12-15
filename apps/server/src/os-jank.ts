@@ -13,6 +13,7 @@ import {
   type FullShellEnvironmentReader,
   WindowsShellEnvironment,
 } from "@t3tools/shared/shell";
+import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -53,6 +54,15 @@ const LOGIN_SHELL_ENV_NAMES = [
 ] as const;
 const LOGIN_SHELL_TIMEOUT = Duration.seconds(5);
 const SLOW_LOGIN_SHELL_TIMEOUT_MS = 20_000;
+
+type PosixShellProbeExecFile = NonNullable<Parameters<FullShellEnvironmentReader>[1]>;
+
+export const PosixShellProbeExecFile = Context.Reference<PosixShellProbeExecFile>(
+  "t3/os-jank/PosixShellProbeExecFile",
+  {
+    defaultValue: () => NodeChildProcess.execFileSync,
+  },
+);
 
 function applyLoginShellEnvironment(
   env: NodeJS.ProcessEnv,
@@ -102,12 +112,13 @@ export function hydratePosixEnvironment(
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
   readEnvironment: FullShellEnvironmentReader = readFullEnvironmentFromLoginShell,
+  execFile: PosixShellProbeExecFile = NodeChildProcess.execFileSync,
 ): void {
   let shellEnvironment: Partial<Record<string, string>> | undefined;
   let waitedForSlowShell = false;
   for (const shell of listLoginShellCandidates(platform, env.SHELL)) {
     try {
-      shellEnvironment = readEnvironment(shell);
+      shellEnvironment = readEnvironment(shell, execFile);
     } catch (error) {
       logPathHydrationWarning(`Failed to read the environment from login shell ${shell}.`, error);
       // A profile can be slow only while the machine boots. Wait for it once,
@@ -117,7 +128,7 @@ export function hydratePosixEnvironment(
         waitedForSlowShell = true;
         try {
           shellEnvironment = readEnvironment(shell, (file, args, options) =>
-            NodeChildProcess.execFileSync(file, args, {
+            execFile(file, args, {
               ...options,
               timeout: SLOW_LOGIN_SHELL_TIMEOUT_MS,
             }),
@@ -142,7 +153,8 @@ export function hydratePosixEnvironment(
   }
 
   const shellPath = shellEnvironment?.PATH;
-  const launchctlPath = platform === "darwin" && !shellPath ? readPathFromLaunchctl() : undefined;
+  const launchctlPath =
+    platform === "darwin" && !shellPath ? readPathFromLaunchctl(execFile) : undefined;
   applyLoginShellEnvironment(env, platform, shellEnvironment ?? {}, launchctlPath);
   if (!shellPath && !launchctlPath) {
     const withCliDirs = mergePathEntries(
@@ -204,7 +216,10 @@ export const fixPath = Effect.fn("fixPath")(function* (options?: {
     ),
   );
   if (options?.shellEnvironmentPrepared === true) return;
-  yield* Effect.sync(() => hydratePosixEnvironment(env, platform)).pipe(
+  const execFile = yield* PosixShellProbeExecFile;
+  yield* Effect.sync(() =>
+    hydratePosixEnvironment(env, platform, readFullEnvironmentFromLoginShell, execFile),
+  ).pipe(
     Effect.catchDefect((defect) =>
       Effect.sync(() => {
         logPathHydrationWarning("Failed to hydrate the user environment.", defect);

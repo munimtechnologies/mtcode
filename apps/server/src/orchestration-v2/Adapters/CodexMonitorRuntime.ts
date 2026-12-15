@@ -27,7 +27,7 @@ import {
   supportsCodexMonitoring,
 } from "../../provider/CodexBackgroundTasks.ts";
 import { backgroundWorkNotification } from "@t3tools/provider-core/server/notification";
-import type { ProviderAdapterV2TurnMessage } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapterTurnMessage } from "@t3tools/provider-core/server/ProviderAdapter";
 import type { ProviderContinuationRequest } from "@t3tools/provider-core/server/ProviderContinuationRequests";
 
 const isMonitorStoppedError = Schema.is(MonitorSession.MonitorStoppedError);
@@ -95,12 +95,12 @@ export interface CodexMonitorRuntime {
   /** Call before each root turn or steer reaches the provider. */
   readonly noteTurn: (input: {
     readonly route: CodexMonitorRoute;
-    readonly message: ProviderAdapterV2TurnMessage;
+    readonly message: ProviderAdapterTurnMessage;
     readonly mcpCredentialId: string | undefined;
   }) => Effect.Effect<void>;
   readonly noteSteer: (input: {
     readonly threadId: ThreadId;
-    readonly message: ProviderAdapterV2TurnMessage;
+    readonly message: ProviderAdapterTurnMessage;
   }) => Effect.Effect<void>;
   /** Stop: cancel pending wakes and terminate the thread's monitors. */
   readonly stopThread: (providerThreadId: ProviderThreadId) => Effect.Effect<void>;
@@ -339,7 +339,7 @@ export const makeCodexMonitorRuntime = (input: {
           .pipe(Effect.provideService(Scope.Scope, sessionScope));
       });
 
-    const noteMessage = (state: ThreadMonitorState, message: ProviderAdapterV2TurnMessage) => {
+    const noteMessage = (state: ThreadMonitorState, message: ProviderAdapterTurnMessage) => {
       if (state.offer?.dispatched === true && state.offer.detail === message.text) {
         state.offer = undefined;
       }

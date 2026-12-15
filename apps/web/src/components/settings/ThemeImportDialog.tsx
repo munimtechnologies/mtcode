@@ -29,8 +29,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import { ThemeSearchSection } from "./ThemeSearchSection";
 import { APP_DISPLAY_NAME } from "~/branding";
-import { msg, T, useGT } from "gt-react";
-import { m } from "../../i18n/messages";
+import { type M, useMessages, msg, T, useGT } from "gt-react";
 
 /**
  * The guard runs on the size before the bytes are ever read: a large file
@@ -42,7 +41,7 @@ const MAX_THEME_FILE_BYTES = 256 * 1024;
 /** Highlighting rebuilds markup per keystroke; fall back to plain text for oversized pastes. */
 const MAX_HIGHLIGHTED_JSON_LENGTH = 20_000;
 
-function describeOversizedThemeFile(bytes: number): string | null {
+function describeOversizedThemeFile(bytes: number, m: M): string | null {
   if (bytes <= MAX_THEME_FILE_BYTES) return null;
   return m(
     msg`That file is ${{ size: formatBytes(bytes) }}. Theme files are only a few KB, so this one was not read (limit ${{ limit: formatBytes(MAX_THEME_FILE_BYTES) }}).`,
@@ -237,6 +236,7 @@ function ThemeImportBody({
   session: AbortController;
   onClose: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { signal } = session;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -254,7 +254,7 @@ function ThemeImportBody({
 
   const readThemeFile = async (file: ImportableThemeFile) => {
     const requestId = ++importRequestRef.current;
-    const oversized = describeOversizedThemeFile(file.size);
+    const oversized = describeOversizedThemeFile(file.size, m);
     if (oversized) {
       setIsReading(false);
       setError(oversized);
@@ -289,7 +289,7 @@ function ThemeImportBody({
     const failures: string[] = [];
     const parsed: Array<{ theme: ThemeDefinition; sourceName: string }> = [];
     for (const file of files) {
-      const oversized = describeOversizedThemeFile(file.size);
+      const oversized = describeOversizedThemeFile(file.size, m);
       if (oversized) {
         failures.push(`${file.name}: ${oversized}`);
         continue;
@@ -297,7 +297,7 @@ function ThemeImportBody({
       try {
         parsed.push({
           sourceName: file.name,
-          theme: parseThemeImport(await file.text()),
+          theme: parseThemeImport(await file.text(), m),
         });
       } catch (cause) {
         failures.push(
@@ -431,13 +431,13 @@ function ThemeImportBody({
   };
 
   const handleSubmit = () => {
-    const oversized = describeOversizedThemeFile(new TextEncoder().encode(json).byteLength);
+    const oversized = describeOversizedThemeFile(new TextEncoder().encode(json).byteLength, m);
     if (oversized) {
       setError(oversized);
       return;
     }
     try {
-      const theme = withInstalledThemeId(parseThemeImport(json), getCustomThemes());
+      const theme = withInstalledThemeId(parseThemeImport(json, m), getCustomThemes());
       if (isThemeIdTaken(theme.id)) {
         setError(null);
         setConflictFileName(fileName);

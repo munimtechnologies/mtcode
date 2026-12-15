@@ -43,7 +43,7 @@ import { vi } from "vite-plus/test";
 import {
   cursorMcpServers,
   cursorRuntimeAgentPolicy,
-  makeCursorAdapterV2,
+  makeCursorAdapter,
   makeCursorAgentOptions,
 } from "./adapter.ts";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
@@ -146,7 +146,7 @@ const seedMcpSession = Effect.fn("CursorTest.seedMcpSession")(function* (
   return mcpSessions;
 });
 
-describe("CursorAdapterV2", () => {
+describe("CursorAdapter", () => {
   it.effect.each([
     { status: "finished", model: undefined },
     { status: "cancelled", model: "claude-opus-4-6" },
@@ -1371,10 +1371,7 @@ describe("CursorAdapterV2", () => {
         );
 
         const formatUpdate = (
-          event: Extract<
-            ProviderAdapter.ProviderAdapterV2Event,
-            { type: "provider_thread.updated" }
-          >,
+          event: Extract<ProviderAdapter.ProviderAdapterEvent, { type: "provider_thread.updated" }>,
         ) => ({
           tasks: (event.providerThread.pendingBackgroundTasks ?? []).map(
             ({ taskId, awaited }) => `${taskId}${awaited === true ? " awaited" : ""}`,
@@ -1629,7 +1626,7 @@ describe("CursorAdapterV2", () => {
       const instanceId = ProviderInstanceId.make("cursor");
       const threadId = ThreadId.make("cursor-desktop-mcp-thread");
       const modelSelection = { instanceId, model: "composer-2.5" };
-      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+      const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "full-access",
         interactionMode: "default",
         cwd: workspace,
@@ -1640,7 +1637,7 @@ describe("CursorAdapterV2", () => {
         const opened: Array<AgentOptions["mcpServers"]> = [];
         const sent: Array<Record<string, unknown> | undefined> = [];
         const lookups: Array<string | undefined> = [];
-        const adapter = yield* makeCursorAdapterV2({
+        const adapter = yield* makeCursorAdapter({
           instanceId,
           environment: { HOME: workspace },
           resolveDesktopMcp: () =>
@@ -1903,7 +1900,7 @@ describe("CursorAdapterV2", () => {
           }),
         );
         const sendTurn = (
-          runtimeMode?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["runtimeMode"],
+          runtimeMode?: ProviderAdapter.ProviderAdapterRuntimePolicy["runtimeMode"],
         ) =>
           withHomeEnv(
             Effect.exit(

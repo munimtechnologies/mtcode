@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
 
 import * as MonitorSession from "../../mcp/MonitorSession.ts";
-import type { ProviderAdapterV2TurnMessage } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapterTurnMessage } from "@t3tools/provider-core/server/ProviderAdapter";
 import type { ProviderContinuationRequest } from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import { makeCodexMonitorRuntime } from "./CodexMonitorRuntime.ts";
 
@@ -17,8 +17,8 @@ const credentialId = "monitor-credential";
 
 const message = (
   text: string,
-  createdBy: ProviderAdapterV2TurnMessage["createdBy"] = "user",
-): ProviderAdapterV2TurnMessage => ({
+  createdBy: ProviderAdapterTurnMessage["createdBy"] = "user",
+): ProviderAdapterTurnMessage => ({
   messageId: MessageId.make(`message-${text.length}-${createdBy}`),
   text,
   attachments: [],
@@ -72,7 +72,7 @@ const setup = Effect.fn("setup")(function* (userAgent = "Codex Desktop/0.156.1")
         }),
     },
   });
-  const noteTurn = (text: string, createdBy: ProviderAdapterV2TurnMessage["createdBy"] = "user") =>
+  const noteTurn = (text: string, createdBy: ProviderAdapterTurnMessage["createdBy"] = "user") =>
     monitors.noteTurn({
       route: {
         threadId,

@@ -117,12 +117,12 @@ require apps/desktop/src/computerUse/chromeExtensionDriver.ts "Load unpacked" "C
 # create() builds `resolveDesktopMcp` (gated on the Computer Use setting) and
 # the adapter attaches it next to upstream's t3-code server.
 V2=apps/server/src/orchestration-v2/Adapters
-require $V2/ClaudeAdapterV2.ts "makeResolveEnabledDesktopMcp" "Claude driver resolves the desktop MCP"
-require $V2/ClaudeAdapterV2.ts "withClaudeDesktopMcp(" "desktop MCP injected into Claude sessions"
-require $V2/ClaudeAdapterV2.ts "userDefinesDesktopMcp" "user-config-wins guard on Claude desktop MCP injection"
-require $V2/CodexAdapterV2.ts "makeResolveEnabledDesktopMcp" "Codex driver resolves the desktop MCP"
-require $V2/CodexAdapterV2.ts "codexDesktopMcpAppServerArgs(desktopMcp)" "desktop MCP injected into Codex sessions"
-require $V2/CodexAdapterV2.ts 'argument.includes(`mcp_servers.' "user-config-wins guard on Codex desktop MCP injection (launch args)"
+require $V2/ClaudeAdapter.ts "makeResolveEnabledDesktopMcp" "Claude driver resolves the desktop MCP"
+require $V2/ClaudeAdapter.ts "withClaudeDesktopMcp(" "desktop MCP injected into Claude sessions"
+require $V2/ClaudeAdapter.ts "userDefinesDesktopMcp" "user-config-wins guard on Claude desktop MCP injection"
+require $V2/CodexAdapter.ts "makeResolveEnabledDesktopMcp" "Codex driver resolves the desktop MCP"
+require $V2/CodexAdapter.ts "codexDesktopMcpAppServerArgs(desktopMcp)" "desktop MCP injected into Codex sessions"
+require $V2/CodexAdapter.ts 'argument.includes(`mcp_servers.' "user-config-wins guard on Codex desktop MCP injection (launch args)"
 require apps/server/src/provider/ProviderHostLive.ts "makeOptionalResolveEnabledDesktopMcp()" "server hands provider packages the desktop MCP via ProviderHost"
 require packages/provider-cursor/src/server/adapter.ts "hostDesktopMcp?.resolve" "Cursor driver resolves the desktop MCP"
 require packages/provider-cursor/src/server/adapter.ts "export function cursorDesktopMcpServers(" "desktop MCP server entry for Cursor"

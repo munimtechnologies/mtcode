@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts";
+import { type M, useMessages } from "gt-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "./ui/button";
@@ -16,7 +17,6 @@ import { Input } from "./ui/input";
 import { canSubmitSshPassword } from "./sshPasswordRequestForm";
 import { APP_DISPLAY_NAME } from "~/branding";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { m } from "~/i18n/messages";
 
 export interface SshPasswordPromptRequestPresentation {
   readonly requestId: string;
@@ -92,7 +92,7 @@ const PURPOSE_COPY = {
   { title: string; failed: string; expired: string; hint: string }
 >;
 
-function getPromptErrorMessage(error: unknown, purpose: SshPasswordRequestPurpose): string {
+function getPromptErrorMessage(error: unknown, purpose: SshPasswordRequestPurpose, m: M): string {
   const copy = PURPOSE_COPY[purpose];
   const message = thrownErrorMessage(error, m) ?? copy.failed;
   return message.includes("expired") || message.includes("no longer pending")
@@ -111,6 +111,7 @@ export function SshPasswordRequestDialog({
   readonly onRespond: (password: string | null) => Promise<void>;
   readonly onRemove: (requestId: string) => void;
 }) {
+  const m = useMessages();
   const copy = PURPOSE_COPY[purpose];
   const [password, setPassword] = useState("");
   const [isResponding, setIsResponding] = useState(false);
@@ -169,7 +170,7 @@ export function SshPasswordRequestDialog({
       if (nextPassword === null) {
         onRemove(requestId);
       } else {
-        setResponseError(getPromptErrorMessage(error, purpose));
+        setResponseError(getPromptErrorMessage(error, purpose, m));
       }
     } finally {
       isRespondingRef.current = false;

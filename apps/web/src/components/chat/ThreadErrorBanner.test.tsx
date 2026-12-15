@@ -6,8 +6,14 @@ vi.mock("gt-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("gt-react")>()),
   useGT:
     () =>
-    (text: string, values: Record<string, unknown> = {}) =>
-      text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key])),
+    (strings: string | TemplateStringsArray, ...values: Array<Record<string, unknown>>) =>
+      typeof strings === "string"
+        ? strings
+        : strings.reduce(
+            (out, part, index) =>
+              out + part + (values[index] ? Object.values(values[index]).join("") : ""),
+            "",
+          ),
   T: ({ children }: { children: ReactNode }) => children,
 }));
 

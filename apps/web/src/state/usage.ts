@@ -25,7 +25,7 @@ import {
   unansweredUsageAccessRequests,
 } from "@t3tools/client-runtime/state/usage-access";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { msg, mSource, useMessages, useLocale, type M } from "gt-react";
 import { useState } from "react";
 
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@t3tools/shared/usageMerge";
@@ -38,7 +38,6 @@ import {
   getEnvironmentUsageLoadingState,
   type EnvironmentUsageOption,
 } from "./usageEnvironmentScope";
-import { m } from "../i18n/messages";
 
 export type { EnvironmentUsageOption } from "./usageEnvironmentScope";
 
@@ -94,7 +93,7 @@ const usageByWindowAtom = Atom.family((key: string) =>
           session,
           hasSessionError: sessionResult._tag === "Failure",
         },
-        m,
+        mSource,
       );
       if (!access.canReadDiagnostics) {
         // A session that has not arrived yet waits only through the first
@@ -147,7 +146,7 @@ const usageByWindowAtom = Atom.family((key: string) =>
                 config: get(serverEnvironment.configValueAtom(environmentId)),
               }),
         isConnected,
-        error: failed ? m(msg("This environment could not report usage.")) : null,
+        error: failed ? msg("This environment could not report usage.") : null,
         summary,
       });
     }
@@ -210,15 +209,22 @@ function sameSet<T>(a: ReadonlySet<T> | null, b: ReadonlySet<T> | null): boolean
 }
 
 function deriveSelection(
-  environments: readonly EnvironmentUsageStatus[],
+  marked: readonly EnvironmentUsageStatus[],
   selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null,
   hiddenProviders: ReadonlySet<UsageProviderKind>,
+  locale: string,
+  m: M,
 ) {
+  const environments = marked.map((environment) =>
+    environment.error === null ? environment : { ...environment, error: m(environment.error) },
+  );
   const selectedEnvironments =
     selectedEnvironmentIds === null
       ? environments
       : environments.filter((environment) => selectedEnvironmentIds.has(environment.environmentId));
   return {
+    marked,
+    locale,
     environments,
     selectedEnvironmentIds,
     hiddenProviders,
@@ -245,22 +251,25 @@ export function useUsage(
   });
   const atom = usageByWindowAtom(windowKey);
   const value = useAtomValue(atom);
-  const environments = value.environments;
+  const marked = value.environments;
+  const m = useMessages();
+  const locale = useLocale();
   // The render-time sync below compares merged by identity, so the derivation is
   // held in state keyed on its inputs rather than rebuilt every render.
   const [derived, setDerived] = useState(() =>
-    deriveSelection(environments, selectedEnvironmentIds, hiddenProviders),
+    deriveSelection(marked, selectedEnvironmentIds, hiddenProviders, locale, m),
   );
   let current = derived;
   if (
-    derived.environments !== environments ||
+    derived.marked !== marked ||
+    derived.locale !== locale ||
     !sameSet(derived.selectedEnvironmentIds, selectedEnvironmentIds) ||
     !sameSet(derived.hiddenProviders, hiddenProviders)
   ) {
-    current = deriveSelection(environments, selectedEnvironmentIds, hiddenProviders);
+    current = deriveSelection(marked, selectedEnvironmentIds, hiddenProviders, locale, m);
     setDerived(current);
   }
-  const { selectedEnvironments, merged } = current;
+  const { environments, selectedEnvironments, merged } = current;
 
   const refresh = (nextInput?: UsageSummaryInput) =>
     refreshUsage({
