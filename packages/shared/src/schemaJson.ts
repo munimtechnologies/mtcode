@@ -47,17 +47,19 @@ const fromLenientJsonString = new SchemaTransformation.Transformation(
   SchemaGetter.stringifyJson(),
 );
 
-const prettyJsonString = SchemaGetter.parseJson<string>().pipe(
-  SchemaGetter.compose(SchemaGetter.stringifyJson({ space: 2 })),
-);
-
 export const fromLenientJson = <S extends Schema.Top>(schema: S) =>
   Schema.String.pipe(Schema.decodeTo(schema, fromLenientJsonString));
 
 const decodeLenientUnknown = Schema.decodeExit(fromLenientJson(Schema.Unknown));
 
-const parsesAsJson = (candidate: string): boolean =>
-  Exit.isSuccess(decodeLenientUnknown(candidate));
+/** Whether a candidate parses, and whether it parsed to an object with at least one key. */
+const parseCandidate = (candidate: string): "empty" | "filled" | null => {
+  const decoded = decodeLenientUnknown(candidate);
+  if (!Exit.isSuccess(decoded) || typeof decoded.value !== "object" || decoded.value === null) {
+    return null;
+  }
+  return Object.keys(decoded.value).length > 0 ? "filled" : "empty";
+};
 
 /**
  * Walk one JSON object, reporting where it ends and what was still open there.
@@ -116,10 +118,11 @@ function scanJsonObject(text: string, start: number) {
  * prose, as in `Use the "{" placeholder`, also shifts the string state), and the text after it is
  * not reliably a complete object.
  *
- * So every brace is tried until one yields something that parses, and a reply that was cut off is
- * closed back to its last complete entry rather than thrown away — the entries that did arrive
- * are still worth having. Falls back to the first balanced object, or the original span, when
- * nothing parses, which leaves the caller's own error to describe the failure.
+ * So every brace is tried until one yields a non-empty object (an empty `{}` quoted in prose is
+ * kept only as a fallback), and a reply that was cut off is closed back to its last complete
+ * entry rather than thrown away — the entries that did arrive are still worth having. Falls back
+ * to the first balanced object, or the original span, when nothing parses, which leaves the
+ * caller's own error to describe the failure.
  */
 export function extractJsonObject(raw: string): string {
   const trimmed = raw
@@ -131,11 +134,14 @@ export function extractJsonObject(raw: string): string {
   if (firstBrace < 0) return trimmed;
 
   let firstObject: string | undefined;
+  let firstEmpty: string | undefined;
   for (let start = firstBrace; start >= 0; start = trimmed.indexOf("{", start + 1)) {
     const scan = scanJsonObject(trimmed, start);
     if (scan.end !== null) {
       const candidate = trimmed.slice(start, scan.end);
-      if (parsesAsJson(candidate)) return candidate;
+      const parsed = parseCandidate(candidate);
+      if (parsed === "filled") return candidate;
+      if (parsed === "empty") firstEmpty ??= candidate;
       firstObject ??= candidate;
       continue;
     }
@@ -144,17 +150,12 @@ export function extractJsonObject(raw: string): string {
       const repaired =
         trimmed.slice(start, scan.lastComplete).replace(/,\s*$/u, "") +
         scan.stack.toReversed().join("");
-      if (parsesAsJson(repaired)) return repaired;
+      if (parseCandidate(repaired) === "filled") return repaired;
     }
   }
 
-  return firstObject ?? trimmed.slice(firstBrace);
+  return firstEmpty ?? firstObject ?? trimmed.slice(firstBrace);
 }
 
 export const fromJsonStringPretty = <S extends Schema.Top>(schema: S) =>
-  Schema.fromJsonString(schema).pipe(
-    Schema.encode({
-      decode: prettyJsonString,
-      encode: prettyJsonString,
-    }),
-  );
+  Schema.fromJsonString(schema, { space: 2 });

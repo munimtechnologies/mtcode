@@ -15,7 +15,7 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         migrationManifest.map(([id]) => id),
-        Array.from({ length: 156 }, (_, index) => index + 1),
+        Array.from({ length: 163 }, (_, index) => index + 1),
       );
     }),
   );
@@ -122,6 +122,13 @@ layer("055_OrchestrationV2", (it) => {
         [154, "SubagentResultTransferIndex"],
         [155, "EffectOutboxPruneIndex"],
         [156, "WorkflowStepThreadIndex"],
+        [157, "HomeWidgets"],
+        [158, "HomeWidgetInlineWorkOutput"],
+        [159, "ActiveThreadGroupIndex"],
+        [160, "WebhookTaskDueIndex"],
+        [161, "GuestShareLookupIndex"],
+        [162, "RunUpdatedEventIndex"],
+        [163, "WorkflowRunsByWorkflowIndex"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
 
@@ -230,6 +237,13 @@ layer("055_OrchestrationV2", (it) => {
         { migration_id: 154, name: "SubagentResultTransferIndex" },
         { migration_id: 155, name: "EffectOutboxPruneIndex" },
         { migration_id: 156, name: "WorkflowStepThreadIndex" },
+        { migration_id: 157, name: "HomeWidgets" },
+        { migration_id: 158, name: "HomeWidgetInlineWorkOutput" },
+        { migration_id: 159, name: "ActiveThreadGroupIndex" },
+        { migration_id: 160, name: "WebhookTaskDueIndex" },
+        { migration_id: 161, name: "GuestShareLookupIndex" },
+        { migration_id: 162, name: "RunUpdatedEventIndex" },
+        { migration_id: 163, name: "WorkflowRunsByWorkflowIndex" },
       ]);
 
       const tables = yield* sql<{ readonly name: string }>`

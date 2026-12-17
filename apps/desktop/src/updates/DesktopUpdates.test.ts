@@ -503,26 +503,30 @@ describe("DesktopUpdates", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
-  it.effect("checks shortly after startup, every hour, and after a wake", () => {
-    const harness = makeHarness();
+  // Personal fork: upstream's startup download waits for a click to install; here it installs.
+  it.effect("downloads on startup and installs without a click", () => {
+    const harness = makeHarness({
+      checkForUpdates: Effect.sync(() => harness.emit("update-available", { version: "1.2.4" })),
+      downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", { version: "1.2.4" })),
+    });
 
     return Effect.scoped(
       Effect.gen(function* () {
+        const desktopState = yield* DesktopState.DesktopState;
         const updates = yield* DesktopUpdates.DesktopUpdates;
         yield* updates.configure;
 
         yield* TestClock.adjust("15 seconds");
+        yield* flushCallbacks;
         assert.equal(harness.checkCount(), 1);
+        assert.equal(harness.downloadCount(), 1);
+        assert.equal((yield* updates.getState).downloadedVersion, "1.2.4");
+        assert.equal(harness.quitAndInstalls(), 1);
+        assert.isTrue(yield* Ref.get(desktopState.quitting));
 
-        yield* TestClock.adjust("59 minutes");
+        // The restarting app polls no more.
+        yield* TestClock.adjust("1 hour");
         assert.equal(harness.checkCount(), 1);
-
-        yield* TestClock.adjust("1 minute");
-        assert.equal(harness.checkCount(), 2);
-
-        harness.emit("resume");
-        yield* TestClock.adjust("15 seconds");
-        assert.equal(harness.checkCount(), 3);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
@@ -573,6 +577,8 @@ describe("DesktopUpdates", () => {
         online = true;
         yield* TestClock.adjust("2 minutes");
         assert.equal(harness.checkCount(), 2);
+        // Personal fork: the offer's own auto-download, then the retried poll's download.
+        assert.equal(harness.downloadCount(), 2);
         yield* TestClock.adjust("2 minutes");
         assert.equal(harness.checkCount(), 2);
       }),
@@ -703,6 +709,7 @@ describe("DesktopUpdates", () => {
 
         const result = yield* updates.install;
         assert.isTrue(result.accepted);
+        assert.isNull(result.state.message);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
@@ -839,16 +846,56 @@ describe("DesktopUpdates", () => {
         yield* updates.download;
         yield* flushCallbacks;
 
-        yield* TestClock.adjust("2 minutes");
         published = "1.2.4";
+        yield* TestClock.adjust("2 minutes");
         const checks = harness.checkCount();
         const result = yield* updates.installPrepared("1.2.5");
         assert.isTrue(result.accepted);
         assert.equal(harness.downloadCount(), 1);
-        assert.equal(harness.checkCount(), checks + 1);
+        assert.equal(harness.checkCount(), checks);
         // Personal fork: the first, automatic install attempt failed.
         assert.equal(harness.quitAndInstalls(), 2);
         assert.equal(installedVersion, "1.2.5");
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("requires fresh confirmation when cache recovery downloads another release", () => {
+    let installs = 0;
+    const harness = makeHarness({
+      checkForUpdates: Effect.sync(() => harness.emit("update-available", { version: "1.2.5" })),
+      downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", { version: "1.2.5" })),
+      // Personal fork: fail every auto-install so only the prepared installs are under test.
+      quitAndInstall: Effect.suspend(() =>
+        ++installs === 3
+          ? Effect.void
+          : Effect.fail(
+              new ElectronUpdater.ElectronUpdaterQuitAndInstallError({
+                channel: "latest",
+                isSilent: true,
+                isForceRunAfter: true,
+                cause: new Error("auto-install failed"),
+              }),
+            ),
+      ),
+    });
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* nextPublishedState(() =>
+          harness.emit("update-downloaded", { version: "1.2.4", downloadedFile: "/cache/update" }),
+        );
+        yield* flushCallbacks;
+        harness.deletedFiles.add("/cache/update");
+        const result = yield* updates.installPrepared("1.2.4");
+        yield* flushCallbacks;
+        assert.equal(result.state.downloadedVersion, "1.2.5");
+        assert.isFalse(result.accepted);
+        // Only the two failed auto-installs (1.2.4, then the recovered 1.2.5) ran.
+        assert.equal(harness.quitAndInstalls(), 2);
+        assert.isTrue((yield* updates.installPrepared("1.2.5")).accepted);
+        assert.equal(harness.quitAndInstalls(), 3);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
@@ -981,9 +1028,11 @@ describe("DesktopUpdates", () => {
         harness.emit("update-available", { version: "1.2.4" });
         yield* flushCallbacks;
         const state = yield* updates.getState;
-        // An available update starts downloading at once.
-        assert.equal(state.status, "downloading");
+        // Personal fork: other offers auto-download, but never the release that did not apply.
+        assert.equal(state.status, "available");
         assert.equal(state.notAppliedVersion, "1.2.4");
+        yield* TestClock.adjust("15 seconds");
+        assert.equal(harness.downloadCount(), 0);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
@@ -991,6 +1040,7 @@ describe("DesktopUpdates", () => {
   // regression: #52086 a launch while the Windows installer was still running flagged a failure
   it.effect("waits for a recent install to finish before flagging it as not applied", () => {
     const harness = makeHarness({
+      checkForUpdates: Effect.sync(() => harness.emit("update-available", { version: "1.2.4" })),
       installRecord: JSON.stringify({
         fromVersion: "1.2.3",
         targetVersion: "1.2.4",
@@ -1008,6 +1058,7 @@ describe("DesktopUpdates", () => {
 
         yield* TestClock.adjust("5 minutes");
         assert.equal((yield* updates.getState).notAppliedVersion, "1.2.4");
+        assert.equal(harness.downloadCount(), 0);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });

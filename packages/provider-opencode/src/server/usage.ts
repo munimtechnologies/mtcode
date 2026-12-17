@@ -14,6 +14,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
@@ -405,11 +406,6 @@ const preciseStat = (target: string) =>
 const isNotFound = (cause: PlatformError.PlatformError) => cause.reason._tag === "NotFound";
 const MESSAGE_PAGE_SIZE = 64;
 
-const isSymbolicLink = Effect.fnUntraced(function* (path: string) {
-  const fileSystem = yield* FileSystem.FileSystem;
-  return yield* Effect.isSuccess(fileSystem.readLink(path));
-});
-
 /** Which OpenCode databases a read covers, mirroring OpenCode's own environment switches. */
 export interface OpenCodeDatabaseSelection {
   /**
@@ -444,14 +440,6 @@ const selectsDatabasePath = (
   const name = dbPath.slice(prefix.length);
   return !name.includes(separator) && selectsDatabaseName(name, selection.channelDatabases ?? true);
 };
-
-/** Stat of a regular file or directory; a symlink reports as itself and is never followed. */
-const entryInfo = Effect.fn("entryInfo")(function* (path: string) {
-  const fileSystem = yield* FileSystem.FileSystem;
-  if (yield* isSymbolicLink(path))
-    return { type: "SymbolicLink" as const, mtime: Option.none<Date>() };
-  return yield* fileSystem.stat(path);
-});
 
 const LEGACY_STAT_CONCURRENCY = 4;
 
@@ -494,7 +482,7 @@ export const readOpenCodeUsage = Effect.fn("readOpenCodeUsage")(function* (
         names.filter((name) => selectsDatabaseName(name, channelDatabases)),
         // One database removed between listing and stat must not hide the rest.
         (name) =>
-          entryInfo(path.join(root, name)).pipe(
+          fileSystem.lstat(path.join(root, name)).pipe(
             Effect.map((info) => info.type === "File"),
             Effect.catchTags({
               PlatformError: (cause) =>
@@ -521,7 +509,7 @@ export const readOpenCodeUsage = Effect.fn("readOpenCodeUsage")(function* (
       ? yield* listedDatabases
       : explicitDatabase === null
         ? []
-        : yield* entryInfo(explicitDatabase).pipe(
+        : yield* fileSystem.lstat(explicitDatabase).pipe(
             Effect.map((info) => (info.type === "File" ? [explicitDatabase] : [])),
             Effect.catchTags({
               PlatformError: (cause) => {
@@ -747,10 +735,12 @@ export const readOpenCodeUsage = Effect.fn("readOpenCodeUsage")(function* (
       }
     }).pipe(
       (read) => Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(read)),
-      // Run the scan on a reader worker so large databases do not block the server's event loop.
       NodeSqliteClient.readOnly,
       Effect.provide(
-        NodeSqliteClient.layer({ filename: file.path, readonly: true, readerWorker: true }),
+        // This scan needs one connection. Open it and run its transaction on the same worker.
+        NodeSqliteClient.layer({ filename: file.path, readonly: true, writerWorker: true }).pipe(
+          Layer.catch(() => NodeSqliteClient.layer({ filename: file.path, readonly: true })),
+        ),
       ),
       Effect.catchTags({
         SqlError: () => {
@@ -778,34 +768,35 @@ export const readOpenCodeUsage = Effect.fn("readOpenCodeUsage")(function* (
   while (directories.length > 0) {
     const directory = directories.pop()!;
     yield* Effect.gen(function* () {
-      const names = yield* fileSystem.readDirectory(directory);
-      for (let start = 0; start < names.length; start += LEGACY_STAT_BATCH) {
-        const batch = names.slice(start, start + LEGACY_STAT_BATCH);
-        const entries = batch.map((name) => path.join(directory, name));
-        // stat follows symlinks; avoid expensive readLink failures unless link identity matters.
+      const entries = yield* fileSystem.readDirectoryEntries(directory);
+      for (let start = 0; start < entries.length; start += LEGACY_STAT_BATCH) {
+        const batch = entries.slice(start, start + LEGACY_STAT_BATCH).filter(({ name, type }) => {
+          if (type === "Directory") {
+            directories.push(path.join(directory, name));
+            return false;
+          }
+          if (type === "Unknown") return true;
+          if (type !== "File" || !name.endsWith(".json")) return false;
+          return !found || !seen.has(`opencode:${name.slice(0, -5)}`);
+        });
+        // Only message files need a modification time. Never follow links in the legacy tree.
         const infos = yield* Effect.forEach(
-          entries,
-          (entry) =>
-            fileSystem.stat(entry).pipe(
+          batch,
+          ({ name }) =>
+            fileSystem.lstat(path.join(directory, name)).pipe(
               Effect.catchTags({
                 PlatformError: (cause) =>
-                  isNotFound(cause)
-                    ? Effect.succeed(null)
-                    : isSymbolicLink(entry).pipe(
-                        Effect.flatMap((link) =>
-                          link ? Effect.succeed(null) : Effect.fail(cause),
-                        ),
-                      ),
+                  isNotFound(cause) ? Effect.succeed(null) : Effect.fail(cause),
               }),
               Effect.exit,
             ),
           { concurrency: LEGACY_STAT_CONCURRENCY },
         );
-        for (const [index, name] of batch.entries()) {
-          const entry = entries[index]!;
+        for (const [index, { name }] of batch.entries()) {
+          const entry = path.join(directory, name);
           const info = yield* infos[index]!;
           if (info?.type === "Directory") {
-            if (!(yield* isSymbolicLink(entry))) directories.push(entry);
+            directories.push(entry);
           } else if (info?.type === "File" && name.endsWith(".json")) {
             const id = name.slice(0, -5);
             // Messages cannot postdate file mtime; older files hold no in-window usage.
@@ -813,7 +804,6 @@ export const readOpenCodeUsage = Effect.fn("readOpenCodeUsage")(function* (
               seen.has(`opencode:${id}`) ||
               Option.exists(info.mtime, (mtime) => mtime.getTime() < sinceMs);
             if (found && skip) continue;
-            if (yield* isSymbolicLink(entry)) continue;
             found = true;
             if (skip) continue;
             const file = { path: entry, records: [] as UsageRecord[] };

@@ -127,7 +127,7 @@ describe("DesktopRemoteUpdates", () => {
         );
         assert.equal(terminalReports(reports)[1]?.requestId, "req-retry");
         assert.equal(terminalReports(reports)[1]?.preparedRequestId, "req-1");
-        assert.equal(harness.quitAndInstalls(), 0);
+        assert.equal(harness.quitAndInstalls(), 1);
         assert.equal(harness.downloadCount(), 1);
 
         yield* Queue.offer(requests, {
@@ -151,7 +151,7 @@ describe("DesktopRemoteUpdates", () => {
         // The commit joins the auto-install's shutdown: no second installer
         // and no "failed" marker.
         assert.equal(harness.quitAndInstalls(), 1);
-        assert.equal(terminalReports(reports).length, 1);
+        assert.equal(terminalReports(reports).length, 3);
 
         const statuses = reports
           .filter((report) => report.requestId === "req-1")
@@ -162,8 +162,75 @@ describe("DesktopRemoteUpdates", () => {
     );
   });
 
+  it.effect.each([
+    { current: "1.2.3", cached: "1.2.4", published: "1.2.5" },
+    {
+      current: "1.2.4-nightly.20261001.1",
+      cached: "1.2.4-nightly.20261002.2",
+      published: "1.2.5-nightly.20261003.3",
+    },
+  ])(
+    "refreshes $cached behind a 1.2.5 fleet target without switching tracks",
+    ({ current, cached, published }) => {
+      let installs = 0;
+      const harness = makeHarness({
+        appVersion: current,
+        checkForUpdates: Effect.sync(() =>
+          harness.emit("update-available", { version: published }),
+        ),
+        downloadUpdate: Effect.sync(() =>
+          harness.emit("update-downloaded", { version: published }),
+        ),
+        // Personal fork: fail the cached build's auto-install so the app keeps running.
+        quitAndInstall: Effect.suspend(() =>
+          ++installs === 1
+            ? Effect.fail(
+                new ElectronUpdater.ElectronUpdaterQuitAndInstallError({
+                  channel: "latest",
+                  isSilent: true,
+                  isForceRunAfter: true,
+                  cause: new Error("first attempt failed"),
+                }),
+              )
+            : Effect.void,
+        ),
+      });
+      return runRemoteUpdatesTest(harness, ({ requests, takeTerminalReport }) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const updates = yield* DesktopUpdates.DesktopUpdates;
+            const { changes } = yield* updates.subscribe;
+            harness.emit("update-downloaded", { version: cached });
+            yield* Stream.runHead(changes);
+            yield* Queue.offer(requests, { ...request("newer"), targetVersion: "1.2.5" });
+            yield* TestClock.adjust("1 second");
+            const prepared = yield* takeTerminalReport;
+            assert.equal(prepared.outcome, "ready-to-install");
+            assert.equal(prepared.state.downloadedVersion, published);
+            assert.equal(harness.downloadCount(), 1);
+          }),
+        ),
+      );
+    },
+  );
+
   it.effect("does not renew the preparation lease when a retry recovers its token", () => {
-    const harness = makeHarness();
+    let installs = 0;
+    const harness = makeHarness({
+      // Personal fork: fail the download's auto-install so the prepared commits are under test.
+      quitAndInstall: Effect.suspend(() =>
+        ++installs === 1
+          ? Effect.fail(
+              new ElectronUpdater.ElectronUpdaterQuitAndInstallError({
+                channel: "latest",
+                isSilent: true,
+                isForceRunAfter: true,
+                cause: new Error("first attempt failed"),
+              }),
+            )
+          : Effect.void,
+      ),
+    });
 
     return runRemoteUpdatesTest(harness, ({ reports, requests, commits }) =>
       Effect.gen(function* () {
@@ -190,7 +257,7 @@ describe("DesktopRemoteUpdates", () => {
           terminalReports(reports)[2]?.reason,
           "This desktop update is no longer prepared.",
         );
-        assert.equal(harness.quitAndInstalls(), 0);
+        assert.equal(harness.quitAndInstalls(), 1);
 
         yield* Queue.offer(requests, request("req-new"));
         yield* settle;
@@ -200,7 +267,7 @@ describe("DesktopRemoteUpdates", () => {
           requestId: "req-new",
         });
         yield* settle;
-        assert.equal(harness.quitAndInstalls(), 1);
+        assert.equal(harness.quitAndInstalls(), 2);
       }),
     );
   });
