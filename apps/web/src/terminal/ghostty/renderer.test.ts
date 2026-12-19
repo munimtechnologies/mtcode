@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { GhosttyCell, GhosttySnapshot } from "./core";
-import { renderGhosttySnapshot } from "./renderer";
+import type { GhosttyCell, GhosttySnapshot } from "@t3tools/terminal-ghostty/core";
+import { renderGhosttySnapshot } from "@t3tools/terminal-ghostty/renderer";
 
 const cell = (text: string, wide = 0): GhosttyCell => ({
   text,

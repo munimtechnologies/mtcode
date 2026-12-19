@@ -57,6 +57,7 @@ import * as Feedback from "../feedback/FeedbackService.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as ServerHttp from "../http.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import * as PullRequestSyncReactor from "../orchestration-v2/PullRequestSyncReactor.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as PullRequestFilesViewed from "../persistence/PullRequestFilesViewed.ts";
 import * as PullRequestReviewGuides from "../persistence/PullRequestReviewGuides.ts";
@@ -174,13 +175,18 @@ const makeLayerPullRequestsSupport = (
       }),
     ),
   ).pipe(Layer.provide(layerPullRequests));
+  const layerGitManager = GitManager.layer.pipe(Layer.provide(layerPullRequestsOverride));
   return Layer.mergeAll(
     layerPullRequestsOverride,
     PullRequestReviewGuideService.layer.pipe(
       Layer.provide(PullRequestReviewGuides.layer),
       Layer.provide(layerPullRequestsOverride),
     ),
-    GitManager.layer.pipe(Layer.provide(layerPullRequestsOverride)),
+    layerGitManager,
+    PullRequestSyncReactor.layer.pipe(
+      Layer.provide(layerGitManager),
+      Layer.provide(layerPullRequestsOverride),
+    ),
     WorkspaceFolders.layer,
   ).pipe(Layer.provideMerge(layerSupport));
 };
@@ -970,6 +976,7 @@ it.effect("HTTP tool discovery only advertises monitors to monitoring credential
         Layer.mock(PreviewBrowser.PreviewBrowser)({}),
         // Every toolkit's dependencies; discovery never calls them.
         Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+        Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
         Layer.mock(ProjectStore.ProjectStoreV2)({}),
         Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({}),
         Layer.mock(GitWorkflow.GitWorkflowService)({}),

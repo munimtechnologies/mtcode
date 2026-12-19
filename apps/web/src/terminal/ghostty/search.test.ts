@@ -10,7 +10,7 @@ import {
   type TerminalSearchCellRow,
   type TerminalSearchMatch,
   type TerminalSearchRows,
-} from "./search";
+} from "@t3tools/terminal-ghostty/search";
 
 const insensitiveLiteral = { caseSensitive: false };
 

@@ -5,7 +5,7 @@ import ReactDOM from "react-dom/client";
 import "@fontsource-variable/inter";
 import "./index.css";
 
-import { trackKeyboardLayout } from "./keyboardLayout";
+import { trackKeyboardLayout } from "@t3tools/shared/keyboardLayout";
 import { ConnectProvidersRoot, useConnectProviders } from "./cloud/connectProviderContext";
 import { providerHasRelay } from "./cloud/connectProviders";
 import { hasClerkPublicConfig, resolveCloudPublicConfig } from "./cloud/publicConfig";

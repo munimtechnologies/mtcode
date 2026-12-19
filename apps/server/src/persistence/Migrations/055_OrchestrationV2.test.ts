@@ -15,7 +15,7 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         migrationManifest.map(([id]) => id),
-        Array.from({ length: 163 }, (_, index) => index + 1),
+        Array.from({ length: 170 }, (_, index) => index + 1),
       );
     }),
   );
@@ -129,6 +129,13 @@ layer("055_OrchestrationV2", (it) => {
         [161, "GuestShareLookupIndex"],
         [162, "RunUpdatedEventIndex"],
         [163, "WorkflowRunsByWorkflowIndex"],
+        [164, "WorkflowExpiryIndexes"],
+        [165, "WorkflowRunningStepIndex"],
+        [166, "FreshContextRunIndex"],
+        [167, "WorkflowRunsParentWaitIndex"],
+        [168, "LiveRunForkIndex"],
+        [169, "ProjectSettledThreadsIndex"],
+        [170, "TimelineHistoryReadIndexes"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
 
@@ -244,6 +251,13 @@ layer("055_OrchestrationV2", (it) => {
         { migration_id: 161, name: "GuestShareLookupIndex" },
         { migration_id: 162, name: "RunUpdatedEventIndex" },
         { migration_id: 163, name: "WorkflowRunsByWorkflowIndex" },
+        { migration_id: 164, name: "WorkflowExpiryIndexes" },
+        { migration_id: 165, name: "WorkflowRunningStepIndex" },
+        { migration_id: 166, name: "FreshContextRunIndex" },
+        { migration_id: 167, name: "WorkflowRunsParentWaitIndex" },
+        { migration_id: 168, name: "LiveRunForkIndex" },
+        { migration_id: 169, name: "ProjectSettledThreadsIndex" },
+        { migration_id: 170, name: "TimelineHistoryReadIndexes" },
       ]);
 
       const tables = yield* sql<{ readonly name: string }>`

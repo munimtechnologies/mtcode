@@ -75,7 +75,7 @@ require apps/server/src/usage/UsageService.ts "retentionCutoffMs" "All-window sc
 # code would quietly bring the message back.
 require apps/web/src/components/chat/useComposerResume.ts "interruptedRunContinuationMessageId(resumableRunId)" "composer Continue sends the hidden continuation message"
 require packages/shared/src/orchestrationV2Timeline.ts "if (isOrchestrationV2HiddenContinuationMessage(item)) return false;" "timeline visibility hides the continuation message"
-require apps/server/src/orchestration-v2/ProjectionStore.ts "messageId: MessageId.make(row.message_id)" "SQL timeline index carries message ids for the hidden continuation"
+require apps/server/src/orchestration-v2/ProjectionStore.ts "messageId: MessageId.make(meta.message_id)" "SQL timeline index carries message ids for the hidden continuation"
 
 # --- Edit the last user message (PR #7237, ported onto orchestration-v2 2026-10-02) ---
 # Built on upstream's rollback: Send rolls back to before the message (files
@@ -207,7 +207,7 @@ require apps/web/src/components/sidebar/SidebarUpdatePill.tsx 'return showUpdate
 # The 2026-09-01 sync silently broke auto-install when upstream turned
 # installDownloadedUpdate into a function (the fork line yielded the function).
 require apps/desktop/src/updates/DesktopUpdates.ts 'const fullChangelog = true;' "release notes fetched on every update channel"
-require apps/desktop/src/updates/DesktopUpdates.ts 'const downloadResult = yield\* downloadAvailableUpdate(false);' "auto-download when an update becomes available"
+require apps/desktop/src/updates/DesktopUpdates.ts 'const downloadResult = yield\* downloadAvailableUpdate("background");' "auto-download when an update becomes available"
 require apps/desktop/src/updates/DesktopUpdates.ts 'yield\* installDownloadedUpdate(info.version);' "auto-install pinned to the downloaded version"
 # Remote-update flow must treat the fork's in-flight auto-install as prepared.
 require apps/desktop/src/updates/DesktopRemoteUpdates.ts 'ready-to-install' "remote update publishes ready-to-install"

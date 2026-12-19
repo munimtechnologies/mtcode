@@ -336,6 +336,7 @@ export const make = Effect.gen(function* () {
       ...(desktopMcpPath === undefined ? {} : { computerView: true }),
       serverBrowser: true,
       peerLinks: true,
+      threadHandoffBlocked: true,
       threadGroups: true,
       mcpModeLimitHeader: true,
       linkFence: true,

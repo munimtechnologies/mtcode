@@ -7,6 +7,13 @@ import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/erro
 import { getAppScheme, getAppSchemeDev, getAppSchemePreview } from "../../lib/branding";
 
 const MOBILE_PAIRING_URL_PARAM = "pairingUrl";
+const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set([
+  "t3code:",
+  "t3code-dev:",
+  "t3code-preview:",
+  "t3nitro:",
+  "t3nitro-dev:",
+]);
 
 function isMobileAppPairingScheme(protocol: string): boolean {
   const scheme = protocol.replace(/:$/, "");
@@ -19,7 +26,8 @@ function isMobileAppPairingScheme(protocol: string): boolean {
     scheme === "t3code-preview" ||
     scheme === "mtcode" ||
     scheme === "mtcode-dev" ||
-    scheme === "mtcode-preview"
+    scheme === "mtcode-preview" ||
+    MOBILE_PAIRING_DEEP_LINK_PROTOCOLS.has(protocol)
   );
 }
 
