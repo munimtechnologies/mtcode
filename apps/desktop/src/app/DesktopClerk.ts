@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
@@ -35,6 +36,7 @@ import {
   isDesktopProtocolUrl,
   queuePendingDesktopProtocolUrl,
 } from "./desktopProtocolUrl.ts";
+import * as DesktopState from "./DesktopState.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 
 declare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;
@@ -82,6 +84,7 @@ export class DesktopClerk extends Context.Service<
       | ElectronDialog.ElectronDialog
       | ElectronWindow.ElectronWindow
       | DesktopWindow.DesktopWindow
+      | DesktopState.DesktopState
       | DesktopWebLinks.DesktopWebLinks
       | Scope.Scope
     >;
@@ -213,8 +216,8 @@ export const make = Effect.gen(function* () {
       const electronDialog = yield* ElectronDialog.ElectronDialog;
       const electronWindow = yield* ElectronWindow.ElectronWindow;
       const webLinks = yield* DesktopWebLinks.DesktopWebLinks;
-
       const desktopWindow = yield* DesktopWindow.DesktopWindow;
+      const { quitClosedWindows } = yield* DesktopState.DesktopState;
       const context = yield* Effect.context<
         ElectronWindow.ElectronWindow | DesktopWindow.DesktopWindow
       >();
@@ -424,13 +427,30 @@ export const make = Effect.gen(function* () {
         event.preventDefault();
         void runPromise(webLinks.receive(NodeURL.pathToFileURL(path).href));
       });
-
       const appSchemePrefix = `${scheme}://`;
+      let relaunchAfterQuit = false;
       handleSecondInstance = (argv, additionalData) => {
         const values = Array.isArray(argv) ? argv.filter(isStringArg) : [];
         // dev-electron.mjs tags its launches. One that lost the single-instance lock to a
         // window still running must not pull that window forward.
         if (values.includes(DEV_SUPERVISED_LAUNCH_FLAG)) return;
+        // Quit has closed every window but still holds the lock, so this launch already quit.
+        // Electron starts it again once this process exits.
+        if (Ref.getUnsafe(quitClosedWindows)) {
+          if (relaunchAfterQuit) return;
+          relaunchAfterQuit = true;
+          const incoming = decodeLaunchInstanceMetadata(additionalData);
+          void runPromise(
+            electronApp.relaunch({
+              execPath:
+                Option.isSome(incoming) && path.isAbsolute(incoming.value.execPath)
+                  ? incoming.value.execPath
+                  : execPath,
+              args: values.slice(1),
+            }),
+          );
+          return;
+        }
         if (
           values.some(
             (value) =>

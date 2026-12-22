@@ -140,6 +140,7 @@ it.effect("cancels an older synchronization when a newer label arrives", () =>
         updateSettings: () => Effect.die("unused"),
         updateProviderInstance: () => Effect.die("unused"),
         updateProjectMcpServer: () => Effect.die("unused"),
+        updateProjectSettingsOverrides: () => Effect.die("unused"),
         withSettingsSnapshot: () => Effect.die("unused"),
         streamChanges: Stream.empty,
         subscribeChanges: PubSub.subscribe(changes).pipe(

@@ -1,3 +1,4 @@
+import { useMessages } from "gt-react";
 import { GitBranchPlusIcon, LoaderIcon, SparklesIcon } from "lucide-react";
 import { memo } from "react";
 
@@ -5,7 +6,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 
 import { cn } from "~/lib/utils";
 import { contextMenuSourceOf } from "~/contextMenuSource";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -50,6 +51,7 @@ function PullRequestUpstreamCardImpl({
   implementing,
   picking,
 }: PullRequestUpstreamCardProps) {
+  const m = useMessages();
   const busy = implementing || picking;
   return (
     // A div rather than a button: the card carries a button of its own, and a button inside a
@@ -164,7 +166,7 @@ function PullRequestUpstreamCardImpl({
             <PullRequestActorLabel actor={entry.author} className="truncate" />
           </>
         ) : null}
-        <span className="ml-auto shrink-0">{formatRelativeTimeLabel(entry.updatedAt)}</span>
+        <span className="ml-auto shrink-0">{formatRelativeTimeLabel(entry.updatedAt, m)}</span>
       </div>
     </div>
   );

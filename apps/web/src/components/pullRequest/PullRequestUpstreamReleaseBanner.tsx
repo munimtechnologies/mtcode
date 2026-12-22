@@ -1,7 +1,8 @@
+import { useMessages } from "gt-react";
 import { GitMergeIcon, LoaderIcon } from "lucide-react";
 import { memo } from "react";
 
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -35,6 +36,7 @@ function PullRequestUpstreamReleaseBannerImpl({
   onTake,
   taking,
 }: PullRequestUpstreamReleaseBannerProps) {
+  const m = useMessages();
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-2">
       <GitMergeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
@@ -60,7 +62,7 @@ function PullRequestUpstreamReleaseBannerImpl({
         </span>
       ) : null}
       <span className="min-w-0 truncate text-xs text-muted-foreground">
-        {repository} · {formatRelativeTimeLabel(publishedAt)}
+        {repository} · {formatRelativeTimeLabel(publishedAt, m)}
       </span>
       <Tooltip>
         <TooltipTrigger

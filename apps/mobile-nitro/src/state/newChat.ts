@@ -40,7 +40,7 @@ import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
-import { takeReviewComments } from "./reviewComments.ts";
+import { takeReviewComments, waitForReviewCommentsLoaded } from "./reviewComments.ts";
 import {
   enqueueNewChat,
   pendingTasksAtom as queuedTasksAtom,
@@ -84,6 +84,13 @@ const freshDraft = (previous?: NewChatDraft): NewChatDraft => ({
 export function selectNewChatProject(environmentId: EnvironmentId, projectId: ProjectId): void {
   if (appAtomRegistry.get(newChatDraftAtom) === null) beginNewChat();
   updateNewChat({ environmentId, projectId, baseBranch: null, repositories: null });
+}
+
+/** Clears a removed project from the draft, unless the draft has since moved to another one. */
+export function leaveNewChatProject(environmentId: EnvironmentId, projectId: ProjectId): void {
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft?.environmentId !== environmentId || draft.projectId !== projectId) return;
+  updateNewChat({ projectId: null, baseBranch: null, repositories: null });
 }
 
 export const newChatDraftAtom = Atom.make<NewChatDraft | null>(null).pipe(
@@ -159,7 +166,11 @@ export type PendingTask = Atom.Type<ReturnType<typeof pendingTasksAtom>>[number]
 
 /** Gives each unsent new chat back the model, permissions and files it was saved with. */
 export async function restoreUnsentNewChats(): Promise<void> {
-  const [outboxReady] = await Promise.all([startThreadOutbox(), waitForComposerDraftsLoaded()]);
+  const [outboxReady] = await Promise.all([
+    startThreadOutbox(),
+    waitForComposerDraftsLoaded(),
+    waitForReviewCommentsLoaded(),
+  ]);
   if (!outboxReady || appAtomRegistry.get(unsentNewChatsReadyAtom)) return;
   const drafts = appAtomRegistry.get(composerDraftsAtom);
   for (const [key, { newChat, newChatPicks, newChatFromCache }] of Object.entries(drafts)) {
@@ -328,7 +339,10 @@ export async function startNewChat(input: {
   readonly isGitRepo: boolean | null;
   /** A non-Git project folder whose tracked Git repositories can still get a worktree. */
   readonly tracksGitRepositories: boolean;
-}): Promise<{ readonly failure: string } | { readonly failure: null; readonly queued: boolean }> {
+}): Promise<
+  | { readonly failure: string; readonly discardDraft?: boolean }
+  | { readonly failure: null; readonly queued: boolean }
+> {
   const { draft, text } = input;
   if (draft.environmentId === null || draft.projectId === null) {
     return { failure: mNow(msg("Choose a project first.")) };
@@ -361,7 +375,12 @@ export async function startNewChat(input: {
     input.isGitRepo !== false &&
     (draft.startFromOrigin ?? projectSettingsOf(config, project).newWorktreesStartFromOrigin);
   // Context chips added to the draft, such as the pull request it starts from.
-  const chips = takeReviewComments({ environmentId, threadId: draft.threadId }, text);
+  const chips = takeReviewComments(
+    { environmentId, threadId: draft.threadId },
+    text,
+    undefined,
+    input.mentions?.records.length,
+  );
   const records = [...(input.mentions?.records ?? []), ...(chips.context?.records ?? [])];
   const title = newChatTitle(text, input.attachments);
   const outcome = await enqueueNewChat({
@@ -389,10 +408,17 @@ export async function startNewChat(input: {
       ? { repositories: draft.repositories }
       : {}),
     createdAt: new Date().toISOString(),
-  });
-  if (outcome === null) {
+  }).catch((error: unknown) => {
     chips.restore();
-    return { failure: mNow(msg("The task could not be saved to the outbox.")) };
+    throw error;
+  });
+  if (outcome === null) chips.restore();
+  else chips.commit();
+  if (outcome === null || outcome === "removed") {
+    return {
+      failure: mNow(msg("The task could not be saved to the outbox.")),
+      discardDraft: outcome === "removed",
+    };
   }
   if (!appAtomRegistry.get(unsentNewChatsReadyAtom)) void restoreUnsentNewChats();
   armLiveActivityForLocalWork({

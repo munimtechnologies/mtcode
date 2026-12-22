@@ -944,6 +944,7 @@ export const Host = {
     options?: {
       readonly address?: string;
       readonly ip?: string;
+      readonly hostName?: string;
       readonly rawProof?: string;
     },
   ): Runner.StoryStep =>
@@ -960,6 +961,7 @@ export const Host = {
               host: hostIdentity,
               nowSeconds: now,
               address: options?.address ?? "Owner@Example.Test",
+              ...(options?.hostName !== undefined ? { hostName: options.hostName } : {}),
             }));
           const res = yield* state.http("POST", "/v1/host-requests", {
             headers: {

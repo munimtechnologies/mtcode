@@ -271,7 +271,7 @@ const config: ExpoConfig = {
     appleTeamId: "ARK85ZXQ4Z",
     associatedDomains,
     entitlements: {
-      "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
+      "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
     },
     infoPlist: {
       UISupportedInterfaceOrientations: [

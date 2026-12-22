@@ -15,7 +15,7 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         migrationManifest.map(([id]) => id),
-        Array.from({ length: 170 }, (_, index) => index + 1),
+        Array.from({ length: 182 }, (_, index) => index + 1),
       );
     }),
   );
@@ -136,6 +136,18 @@ layer("055_OrchestrationV2", (it) => {
         [168, "LiveRunForkIndex"],
         [169, "ProjectSettledThreadsIndex"],
         [170, "TimelineHistoryReadIndexes"],
+        [171, "LegacyCommandReceiptsIndex"],
+        [172, "ThreadMessageCjkSearch"],
+        [173, "ProviderThreadNativeIdIndex"],
+        [174, "ProviderTurnUsageIndex"],
+        [175, "PendingMergeBackTransferIndex"],
+        [176, "RemoteDelegatedTaskIndex"],
+        [177, "TurnPlanningIndexes"],
+        [178, "LiveWindowReadIndexes"],
+        [179, "TaskFolderBaseBranch"],
+        [180, "DeletedThreadWorktreeIndex"],
+        [181, "PullRequestWatchCandidateIndex"],
+        [182, "RemoteResultIndex"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
 
@@ -258,6 +270,18 @@ layer("055_OrchestrationV2", (it) => {
         { migration_id: 168, name: "LiveRunForkIndex" },
         { migration_id: 169, name: "ProjectSettledThreadsIndex" },
         { migration_id: 170, name: "TimelineHistoryReadIndexes" },
+        { migration_id: 171, name: "LegacyCommandReceiptsIndex" },
+        { migration_id: 172, name: "ThreadMessageCjkSearch" },
+        { migration_id: 173, name: "ProviderThreadNativeIdIndex" },
+        { migration_id: 174, name: "ProviderTurnUsageIndex" },
+        { migration_id: 175, name: "PendingMergeBackTransferIndex" },
+        { migration_id: 176, name: "RemoteDelegatedTaskIndex" },
+        { migration_id: 177, name: "TurnPlanningIndexes" },
+        { migration_id: 178, name: "LiveWindowReadIndexes" },
+        { migration_id: 179, name: "TaskFolderBaseBranch" },
+        { migration_id: 180, name: "DeletedThreadWorktreeIndex" },
+        { migration_id: 181, name: "PullRequestWatchCandidateIndex" },
+        { migration_id: 182, name: "RemoteResultIndex" },
       ]);
 
       const tables = yield* sql<{ readonly name: string }>`

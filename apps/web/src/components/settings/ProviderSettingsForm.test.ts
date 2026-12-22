@@ -49,6 +49,8 @@ describe("ProviderSettingsForm helpers", () => {
         "admin:repository:bitbucket",
         "read:pullrequest:bitbucket",
         "write:pullrequest:bitbucket",
+        "read:pipeline:bitbucket",
+        "write:pipeline:bitbucket",
       ]),
     });
   });
@@ -79,7 +81,7 @@ describe("ProviderSettingsForm helpers", () => {
     expect(cursor?.environmentFields).toEqual([
       {
         name: "CURSOR_API_KEY",
-        label: "Cursor API key",
+        label: "Grok Build API key",
         description: "Optional. Overrides browser sign-in for this provider.",
         placeholder: "Paste API key",
         sensitive: true,

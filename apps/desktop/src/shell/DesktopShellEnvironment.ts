@@ -379,6 +379,7 @@ const runCommandOutput = Effect.fn("desktop.shellEnvironment.runCommandOutput")(
   readonly timeout: Duration.Duration;
   readonly terminateGrace?: Duration.Duration;
   readonly shell?: boolean;
+  readonly optional?: boolean;
 }): Effect.fn.Return<
   string,
   DesktopShellEnvironmentCommandError | DesktopShellEnvironmentCommandTimeoutError,
@@ -404,6 +405,10 @@ const runCommandOutput = Effect.fn("desktop.shellEnvironment.runCommandOutput")(
       });
     }),
   ).pipe(
+    Effect.catchIf(
+      (cause) => input.optional === true && cause.reason._tag === "NotFound",
+      () => Effect.succeed(["", 0] as const),
+    ),
     Effect.mapError(
       (cause) =>
         new DesktopShellEnvironmentCommandError({
@@ -544,6 +549,8 @@ const readWindowsEnvironment = Effect.fn("desktop.shellEnvironment.readWindowsEn
         env,
         timeout,
         terminateGrace: budget.terminateGrace,
+        // Windows ships powershell.exe; PowerShell 7 is a separate install.
+        optional: command === "pwsh.exe",
       }).pipe(
         Effect.catchTags({
           DesktopShellEnvironmentCommandError: (error) => {
@@ -994,9 +1001,10 @@ export const make = Effect.gen(function* () {
           ...Object.fromEntries(keptValues),
           ...(Option.isSome(path) ? { PATH: path.value } : {}),
         };
-        yield* publish(next, prepared, harvested);
-      } else if (prepared || Option.isNone(yield* Ref.get(latest))) {
-        yield* publish(patch, prepared, harvested);
+      }
+      // A fallback can supply PATH while the user's shell still has a chance to opt out.
+      if (prepared || Option.isNone(yield* Ref.get(latest))) {
+        yield* publish(next, final, harvested);
       }
       if (prepared && (Option.isNone(kept) || !kept.value.pathTrusted)) {
         // Harvested extras are not persisted; they can hold credentials and arrive with discovery.
