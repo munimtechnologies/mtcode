@@ -296,13 +296,16 @@ describe("EnvironmentProviderSettings routing", () => {
       },
       favorites: [{ provider: customId, model: "favorite" }],
     };
+    state.confirm.mockResolvedValue(true);
     await using _screen = await render(panel());
     await userEvent.click(select("Work"));
     await userEvent.click(deleteButton(customId));
-    expect(state.mutateProviderInstance).toHaveBeenLastCalledWith({
-      operation: "remove",
-      instanceId: customId,
-    });
+    await vi.waitFor(() =>
+      expect(state.mutateProviderInstance).toHaveBeenLastCalledWith({
+        operation: "remove",
+        instanceId: customId,
+      }),
+    );
     await vi.waitFor(() =>
       expect(state.updateSettings).toHaveBeenLastCalledWith({
         providerRuntimeModeDefaults: { [customId]: null },
@@ -312,6 +315,7 @@ describe("EnvironmentProviderSettings routing", () => {
     state.mutateProviderInstance.mockClear();
     await userEvent.click(select("Codex"));
     await userEvent.click(button("Reset Codex provider settings to default"));
+    await vi.waitFor(() => expect(state.mutateProviderInstance).toHaveBeenCalledOnce());
     const [resetMutation, resetPatch] = state.mutateProviderInstance.mock.lastCall ?? [];
     expect(resetMutation).toEqual({ operation: "remove", instanceId: codexId });
     expect(resetPatch ?? {}).toEqual({});

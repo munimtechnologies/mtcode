@@ -1968,7 +1968,7 @@ describe("ChatMarkdown math", () => {
     setup();
     settingsOverrides.mathRenderingEnabled = true;
     await using screen = await renderText(
-      String.raw`$\includegraphics{https://example.com/tracker.png}$` +
+      String.raw`\(\includegraphics{https://example.com/tracker.png}\)` +
         "\n\n" +
         String.raw`$\text{<img src=x onerror=alert(1)>}$`,
     );
@@ -1976,6 +1976,23 @@ describe("ChatMarkdown math", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(container.innerHTML).toContain("&lt;img");
     expect(container.textContent).toContain("\\includegraphics");
+  });
+
+  it("reads a web address between dollar signs as a link, never as an image to load", async () => {
+    setup();
+    settingsOverrides.mathRenderingEnabled = true;
+    await using screen = await renderText(
+      String.raw`$\includegraphics{https://example.com/tracker.png}$`,
+    );
+    const { container } = screen;
+    expect(container.querySelector('a[href^="https://example.com/"]')).not.toBeNull();
+    // The one image is the site icon every web link gets, which comes from the favicon service.
+    const images = [...container.querySelectorAll("img")];
+    expect(images.filter((image) => image.closest("a") === null)).toEqual([]);
+    expect(images.filter((image) => image.src.includes("example.com"))).toEqual([]);
+    expect([...resolvedFaviconUrls].map((url) => new URL(url).hostname)).toEqual([
+      "t2.gstatic.com",
+    ]);
   });
 });
 

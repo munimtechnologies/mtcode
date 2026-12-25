@@ -11,6 +11,7 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
+import { workEntryViewedImagePath } from "@t3tools/client-runtime/work-log/presentation";
 import * as DateTime from "effect/DateTime";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
@@ -1212,8 +1213,8 @@ describe("deriveMessagesTimelineRows", () => {
         sourceItemId: item.id,
         item,
       }));
-    const viewedImages = (settled: boolean, expandedRunIds?: ReadonlySet<RunId>) => {
-      const rows = deriveMessagesTimelineRows({
+    const deriveRows = (settled: boolean, expandedRunIds?: ReadonlySet<RunId>) =>
+      deriveMessagesTimelineRows({
         timelineEntries: deriveTimelineEntriesFromVisibleTurnItems({
           visibleTurnItems: items(settled),
           optimisticMessages: [],
@@ -1231,18 +1232,26 @@ describe("deriveMessagesTimelineRows", () => {
         turnDiffSummaries: [],
         supportsConversationRollback: false,
       });
-      return rows.flatMap((row, index) =>
-        row.kind === "viewed-images"
-          ? [{ after: rows[index - 1]?.kind, paths: row.images.map(({ path }) => path) }]
-          : [],
-      );
-    };
     const paths = ["/repo/docs/sidebar.png", "/repo/docs/topbar.png"];
 
-    expect(viewedImages(false)).toEqual([{ after: "work-live", paths }]);
-    // A settled turn's fold keeps hiding its work, images included, until it is opened.
-    expect(viewedImages(true)).toEqual([]);
-    expect(viewedImages(true, new Set([runId]))).toEqual([{ after: "work-toggle", paths }]);
+    const liveRows = deriveRows(false);
+    expect(
+      liveRows.flatMap((row, index) =>
+        row.kind === "viewed-images"
+          ? [{ after: liveRows[index - 1]?.kind, paths: row.images.map(({ path }) => path) }]
+          : [],
+      ),
+    ).toEqual([{ after: "work-live", paths }]);
+
+    // MT Code draws a settled turn's pictures as rows of their own, so its fold never hides them.
+    const inlineImages = (expandedRunIds?: ReadonlySet<RunId>) =>
+      deriveRows(true, expandedRunIds)
+        .flatMap((row) =>
+          row.kind === "image-batch" ? row.entries : row.kind === "work" ? row.groupedEntries : [],
+        )
+        .flatMap((entry) => workEntryViewedImagePath(entry) ?? []);
+    expect([...new Set(inlineImages())]).toEqual(paths);
+    expect([...new Set(inlineImages(new Set([runId])))]).toEqual(paths);
   });
 
   it("reuses one activity row for initial thinking and the latest tool", () => {

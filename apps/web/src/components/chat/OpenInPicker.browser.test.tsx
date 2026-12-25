@@ -195,8 +195,7 @@ it.each(["local-exec", "remote-links"] as const)(
     using _platform = vi
       .spyOn(navigator, "platform", "get")
       .mockReturnValue(mac ? "MacIntel" : "Linux");
-    const surfaces = ["workspace", "file", "workspace"];
-    if (mode === "local-exec") surfaces.push("fallback");
+    const surfaces = ["workspace", "file", "workspace", "fallback"];
 
     for (const surface of surfaces) {
       const previewVisible = surface === "file";
@@ -221,6 +220,7 @@ it.each(["local-exec", "remote-links"] as const)(
                 openFavoriteEditorShortcutLabel={null}
                 availableEditors={editors}
                 openInCwd="/work/project/README.md"
+                openInCwdIsFile
                 compact
               />
             )}
@@ -235,35 +235,35 @@ it.each(["local-exec", "remote-links"] as const)(
       if (mode === "local-exec") {
         expect.soft(state.run, surface).toHaveBeenCalledExactlyOnceWith({
           environmentId: selected,
-          input: { cwd, editor: "vscode" },
+          input: { cwd, editor: "vscode", position: {} },
         });
         expect.soft(state.openUrl, surface).not.toHaveBeenCalled();
       } else {
+        // A folder opens in its own window; a file opens at a position in the current one.
+        const suffix = previewVisible ? ":1:1" : "?windowId=_blank";
         expect
           .soft(state.openUrl, surface)
-          .toHaveBeenCalledExactlyOnceWith(`vscode://vscode-remote/ssh-remote+test-host${cwd}`);
+          .toHaveBeenCalledExactlyOnceWith(
+            `vscode://vscode-remote/ssh-remote+test-host${cwd}${suffix}`,
+          );
         expect.soft(state.run, surface).not.toHaveBeenCalled();
       }
     }
   },
 );
 
-it.each(["remote-links", "remote-unavailable"] as const)(
-  "does not launch an editor from the %s fallback when no picker is mounted",
-  async (mode) => {
-    await using fixture = await setup();
-    const { screen, pressOpenFavorite, FavoriteEditorFallback } = fixture;
-    state.allowed.add(selected);
-    state.remote =
-      mode === "remote-links" ? { mode, host: { kind: "ssh-alias", host: "test-host" } } : { mode };
-    await act(async () => screen.rerender(<FavoriteEditorFallback />));
+it("does not launch an editor from the fallback when the machine is unreachable", async () => {
+  await using fixture = await setup();
+  const { screen, pressOpenFavorite, FavoriteEditorFallback } = fixture;
+  state.allowed.add(selected);
+  state.remote = { mode: "remote-unavailable" };
+  await act(async () => screen.rerender(<FavoriteEditorFallback />));
 
-    await pressOpenFavorite();
+  await pressOpenFavorite();
 
-    expect.soft(state.run).not.toHaveBeenCalled();
-    expect.soft(state.openUrl).not.toHaveBeenCalled();
-  },
-);
+  expect.soft(state.run).not.toHaveBeenCalled();
+  expect.soft(state.openUrl).not.toHaveBeenCalled();
+});
 
 it.each(["local-exec", "remote-links"] as const)(
   "selects the preferred editor without launching a %s workspace",
@@ -287,11 +287,11 @@ it.each(["local-exec", "remote-links"] as const)(
     if (mode === "local-exec") {
       expect(state.run).toHaveBeenCalledExactlyOnceWith({
         environmentId: selected,
-        input: { cwd: "/work/project", editor: "vscode" },
+        input: { cwd: "/work/project", editor: "vscode", position: {} },
       });
     } else {
       expect(state.openUrl).toHaveBeenCalledExactlyOnceWith(
-        "vscode://vscode-remote/ssh-remote+test-host/work/project",
+        "vscode://vscode-remote/ssh-remote+test-host/work/project?windowId=_blank",
       );
     }
   },
@@ -335,7 +335,7 @@ describe("host editor access", () => {
     await click(primaryButton());
     expect(state.run).toHaveBeenCalledExactlyOnceWith({
       environmentId: selected,
-      input: { cwd: "/work/project", editor: "vscode" },
+      input: { cwd: "/work/project", editor: "vscode", position: {} },
     });
   });
 });
@@ -351,7 +351,12 @@ it("reveals a file in the file manager instead of opening it", async () => {
   await click(primaryButton());
   expect(state.run).toHaveBeenCalledExactlyOnceWith({
     environmentId: selected,
-    input: { cwd: "/work/project/README.md", editor: "file-manager", reveal: true },
+    input: {
+      cwd: "/work/project/README.md",
+      editor: "file-manager",
+      position: {},
+      reveal: true,
+    },
   });
 });
 
@@ -364,7 +369,7 @@ describe("client editor links", () => {
     expect(primaryButton().disabled).toBe(false);
     await click(primaryButton());
     expect(state.openUrl).toHaveBeenCalledExactlyOnceWith(
-      "vscode://vscode-remote/ssh-remote+test-host/work/project",
+      "vscode://vscode-remote/ssh-remote+test-host/work/project?windowId=_blank",
     );
     expect(state.run).not.toHaveBeenCalled();
     expect(state.markHintSeen).toHaveBeenCalledOnce();

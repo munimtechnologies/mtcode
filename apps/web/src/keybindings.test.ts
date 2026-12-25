@@ -900,8 +900,7 @@ describe("current chat search shortcut", () => {
         }),
         "thread.search",
       );
-      // A focused terminal takes the shortcut for its own find bar; the preview
-      // keeps the browser's native find.
+      // A focused terminal or preview takes the shortcut for its own find bar.
       assert.equal(
         resolveShortcutCommand(event({ key: "f", ...modifiers }), DEFAULT_RESOLVED_KEYBINDINGS, {
           platform,
@@ -914,7 +913,7 @@ describe("current chat search shortcut", () => {
           platform,
           context: { previewFocus: true },
         }),
-        null,
+        "preview.find",
       );
       assert.equal(
         resolveShortcutCommand(

@@ -203,7 +203,7 @@ describe("usage environment selection", () => {
     expect(screen.latest.isPartial).toBe(false);
   });
 
-  it("shows the last answered usage until the next window answers, for the same selection", async () => {
+  it("shows the last answered usage until the next window answers or fails, for the same selection", async () => {
     await using screen = await setup();
     const selected = new Set([EnvironmentId.make("a")]);
     await screen.show({ selected });
@@ -219,8 +219,9 @@ describe("usage environment selection", () => {
     testState.environments = [{ ...environment("a", null), isPending: false, error: "Offline" }];
     await screen.show({ selected, window: nextWindow });
     expect(screen.latest.isPending).toBe(false);
-    expect(screen.latest.shown?.window).toBe(input);
-    expect(screen.latest.shown?.merged.costUsd).toBe(10);
+    // Once the new window has failed, the old numbers would read as its answer.
+    expect(screen.latest.shown?.window).toBe(nextWindow);
+    expect(screen.latest.shown?.merged.costUsd).toBe(0);
 
     testState.environments = [environment("a", 30)];
     await screen.show({ selected, window: nextWindow });
