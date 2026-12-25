@@ -919,11 +919,8 @@ describe("Spec: Environment Shell Synchronization", () => {
         Story.advance("1 millis"),
         Shell.watchTimeline(box, { untilLiveSequence: 10_200 }),
         Story.Network.wakeup("application-active"),
-        Shell.acceptSub(box, {
-          match: { afterSequence: 10_000 },
-          sameSocketAs: "old",
-          differentRequestFrom: "old",
-        }),
+        // MT Code restarts a setup that a resume interrupts, so the retry dials a new socket.
+        Shell.acceptSub(box, { match: { afterSequence: 10_000 }, differentSocketFrom: "old" }),
         Shell.releaseConfig(box, { awaitPhase: "connected" }),
         Shell.push(box, Shell.synced(10_200)),
         Shell.expectTimeline(box, "never observed stale 12_900", (entries) => {

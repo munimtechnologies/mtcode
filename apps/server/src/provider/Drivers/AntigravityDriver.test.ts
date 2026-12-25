@@ -112,6 +112,9 @@ const makeTestInstallation = (
           ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
           ProviderDriverKind.make("antigravity"),
           version,
+          // Released builds are stamped 0.1.x. The repository's own version is older than the
+          // current policy and would pick the one it replaced.
+          "0.1.10",
         ),
       ),
     resolveCompatiblePath: () => Effect.succeed(null),

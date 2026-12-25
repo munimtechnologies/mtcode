@@ -673,6 +673,7 @@ export const Shell = {
       readonly exact?: Record<string, unknown>;
       readonly without?: ReadonlyArray<string>;
       readonly sameSocketAs?: string;
+      readonly differentSocketFrom?: string;
       readonly differentRequestFrom?: string;
     },
   ): StoryStep {
@@ -691,6 +692,9 @@ export const Shell = {
           }
           if (options?.sameSocketAs !== undefined) {
             expect(sub.socket).toBe(requireSub(state, box, options.sameSocketAs).socket);
+          }
+          if (options?.differentSocketFrom !== undefined) {
+            expect(sub.socket).not.toBe(requireSub(state, box, options.differentSocketFrom).socket);
           }
           if (options?.differentRequestFrom !== undefined) {
             expect(sub.request.id).not.toBe(
