@@ -28,37 +28,38 @@ export function ExternalTerminalMenuItem({
 
   const open = async () => {
     if (!cwd || unavailable || !bridge.openTerminal) return;
+    const showFailure = (description: string) =>
+      toastManager.add({ type: "error", title: "Could not open terminal", description });
+    const target = presentation?.entry.target;
+    const backendId =
+      target?._tag === "PrimaryConnectionTarget"
+        ? PRIMARY_LOCAL_ENVIRONMENT_ID
+        : target
+          ? desktopLocalBackendId(target)
+          : null;
+    const bootstrap =
+      backendId === null
+        ? undefined
+        : bridge.getLocalEnvironmentBootstraps().find(({ id }) => id === backendId);
+    if (backendId !== null && (!bootstrap || bootstrap.httpBaseUrl === null)) {
+      showFailure("The local environment is not ready. Reconnect before opening a terminal.");
+      return;
+    }
+    const wslDistro = bootstrap?.runningDistro;
+    const input = {
+      terminal,
+      cwd,
+      ...(remote.state.mode === "remote-links" ? { sshHost: remote.state.host.host } : {}),
+      ...(wslDistro ? { wslDistro } : {}),
+    };
     try {
-      const target = presentation?.entry.target;
-      const backendId =
-        target?._tag === "PrimaryConnectionTarget"
-          ? PRIMARY_LOCAL_ENVIRONMENT_ID
-          : target
-            ? desktopLocalBackendId(target)
-            : null;
-      const bootstrap =
-        backendId === null
-          ? undefined
-          : bridge.getLocalEnvironmentBootstraps().find(({ id }) => id === backendId);
-      if (backendId !== null && (!bootstrap || bootstrap.httpBaseUrl === null)) {
-        throw new Error("The local environment is not ready. Reconnect before opening a terminal.");
-      }
-      const wslDistro = bootstrap?.runningDistro;
-      await bridge.openTerminal({
-        terminal,
-        cwd,
-        ...(remote.state.mode === "remote-links" ? { sshHost: remote.state.host.host } : {}),
-        ...(wslDistro ? { wslDistro } : {}),
-      });
+      await bridge.openTerminal(input);
     } catch (error) {
-      toastManager.add({
-        type: "error",
-        title: "Could not open terminal",
-        description:
-          error instanceof Error
-            ? error.message
-            : "Check your terminal app in Settings → Integrations.",
-      });
+      showFailure(
+        error instanceof Error
+          ? error.message
+          : "Check your terminal app in Settings → Integrations.",
+      );
     }
   };
 

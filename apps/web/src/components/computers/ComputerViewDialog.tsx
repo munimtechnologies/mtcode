@@ -152,8 +152,6 @@ export const ComputerViewDialog = memo(function ComputerViewDialog({
     reportFailure: false,
   });
   const frame = view?.frame ?? null;
-  const frameRef = useRef(frame);
-  frameRef.current = frame;
   // Remembered across stream restarts: changing the capture width restarts the
   // stream, and forgetting the screen size while the next frame is on its way
   // would flip actual-size mode back to a fitted width and restart it again.
@@ -201,26 +199,28 @@ export const ComputerViewDialog = memo(function ComputerViewDialog({
   );
 
   /** Client coordinates to remote screen coordinates, or null outside the frame. */
-  const toScreenPoint = useCallback((clientX: number, clientY: number) => {
-    const currentFrame = frameRef.current;
-    const surface = surfaceRef.current;
-    if (currentFrame === null || surface === null) return null;
-    const rect = surface.getBoundingClientRect();
-    return mapViewerPointToScreen({
-      clientX,
-      clientY,
-      elementLeft: rect.left,
-      elementTop: rect.top,
-      elementWidth: rect.width,
-      elementHeight: rect.height,
-      imageWidth: currentFrame.width,
-      imageHeight: currentFrame.height,
-      screenX: currentFrame.screenX,
-      screenY: currentFrame.screenY,
-      screenWidth: currentFrame.screenWidth,
-      screenHeight: currentFrame.screenHeight,
-    });
-  }, []);
+  const toScreenPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      const surface = surfaceRef.current;
+      if (frame === null || surface === null) return null;
+      const rect = surface.getBoundingClientRect();
+      return mapViewerPointToScreen({
+        clientX,
+        clientY,
+        elementLeft: rect.left,
+        elementTop: rect.top,
+        elementWidth: rect.width,
+        elementHeight: rect.height,
+        imageWidth: frame.width,
+        imageHeight: frame.height,
+        screenX: frame.screenX,
+        screenY: frame.screenY,
+        screenWidth: frame.screenWidth,
+        screenHeight: frame.screenHeight,
+      });
+    },
+    [frame],
+  );
 
   const flushMove = useCallback(() => {
     // Sends the latest position, then whatever arrived while it was in flight.
@@ -284,7 +284,8 @@ export const ComputerViewDialog = memo(function ComputerViewDialog({
       const point = toScreenPoint(event.clientX, event.clientY);
       if (point === null) return;
       moveRef.current = point;
-      moveTimerRef.current ??= setTimeout(() => {
+      if (moveTimerRef.current !== null) return;
+      moveTimerRef.current = setTimeout(() => {
         moveTimerRef.current = null;
         flushMove();
       }, POINTER_MOVE_FLUSH_MS);
@@ -303,7 +304,8 @@ export const ComputerViewDialog = memo(function ComputerViewDialog({
         deltaY: (pending?.deltaY ?? 0) + event.deltaY,
         ...point,
       };
-      wheelTimerRef.current ??= setTimeout(() => {
+      if (wheelTimerRef.current !== null) return;
+      wheelTimerRef.current = setTimeout(() => {
         wheelTimerRef.current = null;
         const accumulated = wheelRef.current;
         wheelRef.current = null;
