@@ -228,8 +228,14 @@ describe("usage environment selection", () => {
     await screen.show({ selected, hidden: new Set(["claude"]), window: input });
     expect(screen.latest.shown).toBeNull();
 
+    // Back on the selection that answered last, its numbers return; another one has none yet.
     testState.environments = [environment("a", null)];
     await screen.select("a");
+    expect(screen.latest.shown?.window).toBe(nextWindow);
+    expect(screen.latest.shown?.merged.costUsd).toBe(30);
+
+    testState.environments = [environment("b", null)];
+    await screen.select("b");
     expect(screen.latest.shown).toBeNull();
   });
 });
