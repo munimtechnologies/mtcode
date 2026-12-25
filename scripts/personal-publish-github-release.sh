@@ -91,6 +91,11 @@ LINUX_HOST="${T3_MUNIM_LINUX_HOST:-$WIN_HOST}"
 LINUX_WIN_USER="${T3_MUNIM_LINUX_WIN_USER:-$WIN_USER}"
 LINUX_DISTRO="${T3_MUNIM_LINUX_DISTRO:-Ubuntu}"
 LINUX_OUT_DIR="mtcode-linux-release"
+# T3_MUNIM_LINUX_NATIVE=1: LINUX_HOST is itself a Linux machine with docker, not
+# a Windows host's WSL. Use it when the Windows build host is short on disk.
+LINUX_NATIVE="${T3_MUNIM_LINUX_NATIVE:-0}"
+LINUX_PLACE="WSL $LINUX_DISTRO"
+[[ "$LINUX_NATIVE" == "1" ]] && LINUX_PLACE="(native)"
 # Hard ceiling for the whole remote build: wsl.exe can wedge over ssh, and a
 # hung Linux job must fail the release instead of stalling it forever.
 LINUX_TIMEOUT_SECONDS="${T3_MUNIM_LINUX_TIMEOUT_SECONDS:-5400}"
@@ -102,11 +107,12 @@ LINUX_ASSET_NAMES=(
   "latest-linux.yml"
 )
 build_linux() {
+  local launch=(wsl.exe -d "$LINUX_DISTRO" --cd "C:/Users/$LINUX_WIN_USER/dev" -- bash)
+  [[ "$LINUX_NATIVE" == "1" ]] && launch=(cd dev "&&" bash)
   scp -o BatchMode=yes "$REPO/scripts/personal-linux-build.sh" "$REPO/scripts/personal-linux-build-host-setup.sh" "$LINUX_HOST:dev/"
   perl -e 'alarm shift; exec @ARGV' "$LINUX_TIMEOUT_SECONDS" \
     ssh -n -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=6 "$LINUX_HOST" \
-    wsl.exe -d "$LINUX_DISTRO" --cd "C:/Users/$LINUX_WIN_USER/dev" -- \
-    bash personal-linux-build.sh \
+    "${launch[@]}" personal-linux-build.sh \
     --version "$T3CODE_DESKTOP_VERSION" \
     --ref "$LINUX_REF" \
     --out "$LINUX_OUT_DIR" \
@@ -128,7 +134,7 @@ else
   for name in "${LINUX_ASSET_NAMES[@]}"; do
     rm -f "$REPO/release/$name"
   done
-  echo "-- building Munim Linux x64 on $LINUX_HOST WSL $LINUX_DISTRO at ${LINUX_REF:0:10} (in parallel; log $LINUX_JOB_LOG) --"
+  echo "-- building Munim Linux x64 on $LINUX_HOST $LINUX_PLACE at ${LINUX_REF:0:10} (in parallel; log $LINUX_JOB_LOG) --"
   build_linux >"$LINUX_JOB_LOG" 2>&1 &
   LINUX_PID=$!
 fi
@@ -224,7 +230,7 @@ fi
 if [[ -n "$LINUX_PID" ]]; then
 LINUX_STATUS=0
 wait "$LINUX_PID" || LINUX_STATUS=$?
-echo "-- Linux build output ($LINUX_HOST WSL $LINUX_DISTRO) --"
+echo "-- Linux build output ($LINUX_HOST $LINUX_PLACE) --"
 cat "$LINUX_JOB_LOG"
 rm -f "$LINUX_JOB_LOG"
 if [[ "$LINUX_STATUS" -ne 0 ]]; then
