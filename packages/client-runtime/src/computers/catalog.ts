@@ -1,8 +1,5 @@
-import type {
-  ComputerKind,
-  ComputerPeer,
-  ExecutionEnvironmentPlatformOs,
-} from "@t3tools/contracts";
+import type { ComputerKind, ComputerPeer } from "@t3tools/contracts/computers";
+import type { ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

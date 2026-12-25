@@ -1,7 +1,14 @@
+import * as NodeNet from "node:net";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { CommandAvailability, WindowsShellEnvironment } from "@t3tools/shared/shell";
+import {
+  CommandAvailability,
+  PosixProbeTimeoutError,
+  WindowsShellEnvironment,
+} from "@t3tools/shared/shell";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as NodeOS from "node:os";
@@ -10,97 +17,157 @@ import {
   fixPath,
   hydratePosixEnvironment,
   PosixAccountShell,
-  PosixShellProbeExecFile,
+  PosixShellProbe,
   refreshWindowsPath,
 } from "./os-jank.ts";
+
+it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+  "keeps the event loop free while the login shell runs",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const directory = yield* fileSystem.makeTempDirectoryScoped();
+      const node = yield* HostProcess.ExecutablePath;
+      const server = yield* Effect.acquireRelease(
+        Effect.sync(() => NodeNet.createServer((socket) => socket.end("answer"))),
+        (server) => Effect.sync(() => server.close()),
+      );
+      yield* Effect.callback<void>((resume) => {
+        server.listen(0, "127.0.0.1", () => resume(Effect.void));
+      });
+      const { port } = server.address() as NodeNet.AddressInfo;
+      const shell = `${directory}/login-shell`;
+      // The shell finishes only after this process answers it, which a blocking probe prevents.
+      yield* fileSystem.writeFileString(
+        shell,
+        `#!/bin/sh
+"${node}" -e 'require("node:net").connect(${port}, "127.0.0.1").resume()' || exit 1
+PATH="/opt/tools/bin:$PATH"
+export PATH
+eval "$2"
+`,
+        { mode: 0o755 },
+      );
+      const env: NodeJS.ProcessEnv = { HOME: "/home/user", SHELL: shell, PATH: "/usr/bin" };
+
+      yield* fixPath().pipe(Effect.provideService(HostProcess.Environment, env));
+
+      assert.equal(env.PATH?.split(":")[0], "/opt/tools/bin");
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 // MT Code reads the whole login-shell environment (`env -0` between markers).
 const fullEnvironmentProbe = (path: string) =>
   `__T3CODE_ENV_ALL_START__\nPATH=${path}\0__T3CODE_ENV_ALL_END__\n`;
 
-it("imports the whole login-shell environment, not just PATH", () => {
-  const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin" };
+const hydrateFrom = (env: NodeJS.ProcessEnv, shell: Record<string, string>) =>
+  hydratePosixEnvironment(env, "linux").pipe(
+    Effect.provideService(PosixShellProbe, () =>
+      Effect.succeed(
+        `__T3CODE_ENV_ALL_START__\n${Object.entries(shell)
+          .map(([name, value]) => `${name}=${value}\0`)
+          .join("")}__T3CODE_ENV_ALL_END__\n`,
+      ),
+    ),
+  );
 
-  hydratePosixEnvironment(env, "linux", () => ({
-    PATH: "/home/u/.nvm/bin:/usr/bin",
-    EDITOR: "nvim",
-    GOROOT: "/home/u/.gvm/go",
-    RBENV_SHELL: "zsh",
-  }));
+it.effect("imports the whole login-shell environment, not just PATH", () =>
+  Effect.gen(function* () {
+    const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin" };
 
-  assert.equal(env.EDITOR, "nvim");
-  assert.equal(env.GOROOT, "/home/u/.gvm/go");
-  assert.equal(env.RBENV_SHELL, "zsh");
-  assert.equal(env.PATH, "/home/u/.nvm/bin:/usr/bin");
-});
+    yield* hydrateFrom(env, {
+      PATH: "/home/u/.nvm/bin:/usr/bin",
+      EDITOR: "nvim",
+      GOROOT: "/home/u/.gvm/go",
+      RBENV_SHELL: "zsh",
+    });
 
-it("keeps runtime-owned variables out of the import", () => {
-  const env: NodeJS.ProcessEnv = {
-    SHELL: "/bin/zsh",
-    PATH: "/usr/bin",
-    HOME: "/run/service-home",
-    T3CODE_NO_BROWSER: "1",
-  };
+    assert.equal(env.EDITOR, "nvim");
+    assert.equal(env.GOROOT, "/home/u/.gvm/go");
+    assert.equal(env.RBENV_SHELL, "zsh");
+    assert.equal(env.PATH, "/home/u/.nvm/bin:/usr/bin");
+  }),
+);
 
-  hydratePosixEnvironment(env, "linux", () => ({
-    HOME: "/home/u",
-    T3CODE_NO_BROWSER: "0",
-    PWD: "/home/u",
-    SHLVL: "3",
-    EDITOR: "nvim",
-  }));
+it.effect("keeps runtime-owned variables out of the import", () =>
+  Effect.gen(function* () {
+    const env: NodeJS.ProcessEnv = {
+      SHELL: "/bin/zsh",
+      PATH: "/usr/bin",
+      HOME: "/run/service-home",
+      T3CODE_NO_BROWSER: "1",
+    };
 
-  assert.equal(env.HOME, "/run/service-home");
-  assert.equal(env.T3CODE_NO_BROWSER, "1");
-  assert.equal(env.PWD, undefined);
-  assert.equal(env.SHLVL, undefined);
-  assert.equal(env.EDITOR, "nvim");
-});
+    yield* hydrateFrom(env, {
+      HOME: "/home/u",
+      T3CODE_NO_BROWSER: "0",
+      PWD: "/home/u",
+      SHLVL: "3",
+      EDITOR: "nvim",
+    });
 
-it("preserves inherited values instead of overwriting them from the login shell", () => {
-  const env: NodeJS.ProcessEnv = {
-    SHELL: "/bin/zsh",
-    PATH: "/usr/bin",
-    SSH_AUTH_SOCK: "/tmp/inherited.sock",
-    EDITOR: "vi",
-  };
+    assert.equal(env.HOME, "/run/service-home");
+    assert.equal(env.T3CODE_NO_BROWSER, "1");
+    assert.equal(env.PWD, undefined);
+    assert.equal(env.SHLVL, undefined);
+    assert.equal(env.EDITOR, "nvim");
+  }),
+);
 
-  hydratePosixEnvironment(env, "linux", () => ({
-    SSH_AUTH_SOCK: "/tmp/login-shell.sock",
-    EDITOR: "nvim",
-  }));
+it.effect("preserves inherited values instead of overwriting them from the login shell", () =>
+  Effect.gen(function* () {
+    const env: NodeJS.ProcessEnv = {
+      SHELL: "/bin/zsh",
+      PATH: "/usr/bin",
+      SSH_AUTH_SOCK: "/tmp/inherited.sock",
+      EDITOR: "vi",
+    };
 
-  assert.equal(env.SSH_AUTH_SOCK, "/tmp/inherited.sock");
-  assert.equal(env.EDITOR, "vi");
-});
+    yield* hydrateFrom(env, {
+      SSH_AUTH_SOCK: "/tmp/login-shell.sock",
+      EDITOR: "nvim",
+    });
 
-it("backfills a session handle the service was launched without", () => {
-  const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin" };
+    assert.equal(env.SSH_AUTH_SOCK, "/tmp/inherited.sock");
+    assert.equal(env.EDITOR, "vi");
+  }),
+);
 
-  hydratePosixEnvironment(env, "linux", () => ({ SSH_AUTH_SOCK: "/tmp/login-shell.sock" }));
+it.effect("backfills a session handle the service was launched without", () =>
+  Effect.gen(function* () {
+    const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin" };
 
-  assert.equal(env.SSH_AUTH_SOCK, "/tmp/login-shell.sock");
-});
+    yield* hydrateFrom(env, { SSH_AUTH_SOCK: "/tmp/login-shell.sock" });
 
-it("treats an inherited empty value as absent", () => {
-  const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin", EDITOR: "" };
+    assert.equal(env.SSH_AUTH_SOCK, "/tmp/login-shell.sock");
+  }),
+);
 
-  hydratePosixEnvironment(env, "linux", () => ({ EDITOR: "nvim" }));
+it.effect("treats an inherited empty value as absent", () =>
+  Effect.gen(function* () {
+    const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin", EDITOR: "" };
 
-  assert.equal(env.EDITOR, "nvim");
-});
+    yield* hydrateFrom(env, { EDITOR: "nvim" });
 
-it("keeps the inherited environment when every candidate shell fails", () => {
-  const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin", EDITOR: "vi" };
+    assert.equal(env.EDITOR, "nvim");
+  }),
+);
 
-  hydratePosixEnvironment(env, "linux", () => {
-    throw new Error("login shell unavailable");
-  });
+it.effect("keeps the inherited environment when every candidate shell fails", () =>
+  Effect.gen(function* () {
+    const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin", EDITOR: "vi" };
 
-  assert.equal(env.EDITOR, "vi");
-  // Existing CLI dirs may follow, so only the inherited entry's position is fixed.
-  assert.equal(env.PATH?.split(":")[0], "/usr/bin");
-});
+    yield* hydratePosixEnvironment(env, "linux").pipe(
+      Effect.provideService(PosixShellProbe, (file) =>
+        Effect.fail(new PosixProbeTimeoutError({ file })),
+      ),
+    );
+
+    assert.equal(env.EDITOR, "vi");
+    // Existing CLI dirs may follow, so only the inherited entry's position is fixed.
+    assert.equal(env.PATH?.split(":")[0], "/usr/bin");
+  }),
+);
 
 it.effect.each(["darwin", "linux"] as const)(
   "keeps the prepared PATH and still hydrates HOME on %s",
@@ -112,7 +179,7 @@ it.effect.each(["darwin", "linux"] as const)(
       yield* fixPath({ shellEnvironmentPrepared: true }).pipe(
         Effect.provideService(HostProcess.Platform, platform),
         Effect.provideService(HostProcess.Environment, env),
-        Effect.provideService(PosixShellProbeExecFile, () => {
+        Effect.provideService(PosixShellProbe, () => {
           calls += 1;
           throw new Error("The prepared environment must not launch another shell");
         }),
@@ -133,9 +200,9 @@ it.effect("hydrates PATH when the desktop handoff is absent", () =>
     yield* fixPath().pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(HostProcess.Environment, env),
-      Effect.provideService(PosixShellProbeExecFile, () => {
+      Effect.provideService(PosixShellProbe, () => {
         calls += 1;
-        return fullEnvironmentProbe("/opt/tools/bin");
+        return Effect.succeed(fullEnvironmentProbe("/opt/tools/bin"));
       }),
       Effect.provide(NodeServices.layer),
     );
@@ -187,7 +254,7 @@ it.effect("falls back to existing CLI dirs when probes return no PATH", () =>
       yield* fixPath().pipe(
         Effect.provideService(HostProcess.Platform, "darwin"),
         Effect.provideService(HostProcess.Environment, env),
-        Effect.provideService(PosixShellProbeExecFile, () => testCase.probe),
+        Effect.provideService(PosixShellProbe, () => Effect.succeed(testCase.probe)),
       );
 
       assert.equal(env.PATH, testCase.expected(home));
@@ -202,13 +269,12 @@ it.effect("waits longer for a login shell that times out at startup", () =>
     yield* fixPath().pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(HostProcess.Environment, env),
-      Effect.provideService(PosixShellProbeExecFile, (file, _args, options) => {
+      Effect.provideService(PosixShellProbe, (file, _args, timeout) =>
         // This profile takes 8 seconds while the machine is under load.
-        if (options.timeout < 8_000) {
-          throw Object.assign(new Error(`spawnSync ${file} ETIMEDOUT`), { code: "ETIMEDOUT" });
-        }
-        return fullEnvironmentProbe("/opt/tools/bin");
-      }),
+        Duration.toSeconds(timeout) < 8
+          ? Effect.fail(new PosixProbeTimeoutError({ file }))
+          : Effect.succeed(fullEnvironmentProbe("/opt/tools/bin")),
+      ),
       Effect.provide(NodeServices.layer),
     );
 
@@ -228,9 +294,9 @@ it.effect("fills a missing SHELL from the account shell but keeps an explicit on
         Effect.provideService(HostProcess.Platform, "linux"),
         Effect.provideService(HostProcess.Environment, env),
         Effect.provideService(PosixAccountShell, () => "/bin/zsh"),
-        Effect.provideService(PosixShellProbeExecFile, (file) => {
+        Effect.provideService(PosixShellProbe, (file) => {
           probedShells.push(file);
-          return fullEnvironmentProbe("/opt/tools/bin");
+          return Effect.succeed(fullEnvironmentProbe("/opt/tools/bin"));
         }),
         Effect.provide(NodeServices.layer),
       );

@@ -1,10 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import type {
-  ProviderDriverKind,
-  SkillInventory,
-  SkillInventoryInstallation,
-} from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { SkillInventory, SkillInventoryInstallation } from "@t3tools/contracts/skillInventory";
 
 import type { PreparedConnection } from "../connection/model.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts";
+import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts/sourceControl";
 
 import { createSshPasswordPromptBroker } from "./sshPasswordPromptBroker";
 

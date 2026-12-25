@@ -1,5 +1,5 @@
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/filePreview";
-import { Predicate } from "effect";
+import * as Predicate from "effect/Predicate";
 
 const IMAGE_PATH_KEYS = new Set(["path", "filePath", "file_path", "relativePath", "filename"]);
 

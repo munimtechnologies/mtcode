@@ -6,17 +6,19 @@ import {
   requireMatchedProject,
 } from "@t3tools/client-runtime/computers";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  type ComputerPeer,
-  type ComputerTaskHost as ComputerTaskHostPayload,
-  type ComputerTaskSendRequest,
-  type ComputerTaskSendResult,
-  type ComputerTaskStreamEvent,
-  type EnvironmentId,
-  type OrchestrationV2ShellSnapshot,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ComputerPeer,
+  ComputerTaskHost as ComputerTaskHostPayload,
+  ComputerTaskSendRequest,
+  ComputerTaskSendResult,
+  ComputerTaskStreamEvent,
+} from "@t3tools/contracts/computers";
+import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { environmentCatalog } from "~/connection/catalog";

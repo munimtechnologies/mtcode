@@ -1,8 +1,9 @@
-import type { ExternalTerminalId } from "@t3tools/contracts";
+import type { ExternalTerminalId } from "@t3tools/contracts/externalTerminal";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 export function terminalAutomationApp(terminal: ExternalTerminalId, platform: string) {
   if (platform !== "darwin") return null;

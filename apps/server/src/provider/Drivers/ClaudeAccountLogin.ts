@@ -19,13 +19,14 @@ import * as Stream from "effect/Stream";
 
 import {
   ProviderAccountLoginError,
-  type ClaudeSettings,
   type ProviderAccountLoginEvent,
-  type ProviderInstanceConfig,
-  type ProviderInstanceEnvironmentVariable,
-  type ProviderInstanceId,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerAccountLogin";
+import type {
+  ProviderInstanceConfig,
+  ProviderInstanceEnvironmentVariable,
+  ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import type { ClaudeSettings, ServerSettings } from "@t3tools/contracts/settings";
 
 import type { ServerSettingsService } from "../../serverSettings.ts";
 import type { PtyAdapter } from "@t3tools/shared/PtyAdapter";

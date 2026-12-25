@@ -1,9 +1,9 @@
-import type { AgentHistoryEntry, OrchestrationGetAgentHistoryResult } from "@t3tools/contracts";
-import * as Effect from "effect/Effect";
 import type {
-  V2ThreadReadResponse,
-  V2ThreadReadResponse__ThreadItem,
-} from "effect-codex-app-server/schema";
+  AgentHistoryEntry,
+  OrchestrationGetAgentHistoryResult,
+} from "@t3tools/contracts/agentConversationHistory";
+import * as Effect from "effect/Effect";
+import type { V2ThreadReadResponse, V2ThreadItem } from "effect-codex-app-server/schema";
 
 import {
   agentHistoryEntry,
@@ -13,7 +13,7 @@ import {
 } from "./agentHistory.ts";
 
 /** Identify entries that count toward pagination without serializing their payloads. */
-function hasCodexHistoryEntry(item: V2ThreadReadResponse__ThreadItem): boolean {
+function hasCodexHistoryEntry(item: V2ThreadItem): boolean {
   if (item.type === "reasoning")
     return (
       (item.summary ?? []).some((part) => part.trim()) ||
@@ -37,21 +37,17 @@ function hasCodexHistoryEntry(item: V2ThreadReadResponse__ThreadItem): boolean {
 }
 
 /** Yield file edits lazily so a large change list cannot create an unbounded intermediate string. */
-function* fileChangeDetails(
-  item: Extract<V2ThreadReadResponse__ThreadItem, { type: "fileChange" }>,
-) {
+function* fileChangeDetails(item: Extract<V2ThreadItem, { type: "fileChange" }>) {
   for (const change of item.changes) yield `${change.path}\n${change.diff}`;
 }
 
 /** Yield file paths lazily so history titles remain bounded for large change lists. */
-function* fileChangePaths(item: Extract<V2ThreadReadResponse__ThreadItem, { type: "fileChange" }>) {
+function* fileChangePaths(item: Extract<V2ThreadItem, { type: "fileChange" }>) {
   for (const change of item.changes) yield change.path;
 }
 
 /** Normalize native items for all history views, preserving displayable reasoning and bounded tool detail. */
-export function codexHistoryEntry(
-  item: V2ThreadReadResponse__ThreadItem,
-): AgentHistoryEntry | null {
+export function codexHistoryEntry(item: V2ThreadItem): AgentHistoryEntry | null {
   switch (item.type) {
     case "userMessage": {
       const detail = boundedHistoryText(

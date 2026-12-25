@@ -4,7 +4,10 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as tar from "tar";
-import { PROJECT_TRANSFER_CHUNK_BYTES, PROJECT_TRANSFER_MAX_BYTES } from "@t3tools/contracts";
+import {
+  PROJECT_TRANSFER_CHUNK_BYTES,
+  PROJECT_TRANSFER_MAX_BYTES,
+} from "@t3tools/contracts/projectTransfer";
 
 /** Disk-backed snapshots keep transfer memory bounded even when the client is on a relay. */
 export class ProjectTransferFiles {

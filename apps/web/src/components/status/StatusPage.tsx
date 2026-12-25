@@ -4,7 +4,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { ExternalLinkIcon, RefreshCwIcon, ShieldCheckIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 

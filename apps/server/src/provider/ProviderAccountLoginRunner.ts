@@ -22,10 +22,10 @@ import {
   type ProviderAccountLoginEvent,
   type ProviderAccountLoginInput,
   type ProviderAccountLogoutInput,
-  type ProviderInstanceId,
   type ProviderLoginCodeInput,
-  type ServerProviderUpdatedPayload,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerAccountLogin";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUpdatedPayload } from "@t3tools/contracts/server";
 
 import type { ProviderAccountLoginFlow } from "@t3tools/provider-core/server/driver";
 

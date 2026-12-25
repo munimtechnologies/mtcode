@@ -1,4 +1,4 @@
-import type { OrchestrationProjectShell } from "@t3tools/contracts";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import * as Schema from "effect/Schema";
 
 export const ComputerTaskDispatchErrorCode = Schema.Literals([

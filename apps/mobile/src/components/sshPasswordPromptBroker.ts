@@ -1,4 +1,4 @@
-import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts";
+import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts/sourceControl";
 
 type PendingSshPasswordPrompt = {
   readonly owner: symbol;

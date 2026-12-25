@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { EXTERNAL_TERMINALS, ExternalTerminalId } from "@t3tools/contracts";
+import { EXTERNAL_TERMINALS, ExternalTerminalId } from "@t3tools/contracts/externalTerminal";
 import {
   useClientSettings,
   useClientSettingsHydrated,

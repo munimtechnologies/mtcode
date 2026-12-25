@@ -15,7 +15,8 @@
  */
 import { randomUUID } from "node:crypto";
 
-import type { ProviderDriverKind, ProviderThreadId, ThreadId } from "@t3tools/contracts";
+import type { ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type * as CodexSchema from "effect-codex-app-server/schema";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

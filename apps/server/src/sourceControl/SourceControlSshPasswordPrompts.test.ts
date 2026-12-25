@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 
-import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts";
+import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts/sourceControl";
 
 import * as SourceControlSshPasswordPrompts from "./SourceControlSshPasswordPrompts.ts";
 

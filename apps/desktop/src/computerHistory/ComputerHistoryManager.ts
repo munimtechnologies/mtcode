@@ -10,8 +10,8 @@ import type {
   ComputerHistoryClearScope,
   ComputerHistoryStatus,
   ComputerHistoryTimeline,
-  ComputerHistorySettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerHistory";
+import type { ComputerHistorySettings } from "@t3tools/contracts/settings";
 import {
   clearHistory,
   computerHistoryResourcesDir,

@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts";
+import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts/sourceControl";
 import { type M, useMessages } from "gt-react";
 import { useEffect, useId, useRef, useState } from "react";
 

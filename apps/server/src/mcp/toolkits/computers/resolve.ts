@@ -1,5 +1,4 @@
-import type { ComputerListEntry } from "@t3tools/contracts";
-import { ComputerTaskError } from "@t3tools/contracts";
+import { type ComputerListEntry, ComputerTaskError } from "@t3tools/contracts/computers";
 
 const THIS_ALIASES = new Set(["this", "here", "this machine", "this computer", "local"]);
 

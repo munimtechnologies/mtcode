@@ -1,6 +1,9 @@
 import * as Effect from "effect/Effect";
 
-import type { PluginMarketplaceHarnessId, PluginMarketplaceSetupAction } from "@t3tools/contracts";
+import type {
+  PluginMarketplaceHarnessId,
+  PluginMarketplaceSetupAction,
+} from "@t3tools/contracts/pluginMarketplace";
 import { PrimaryEnvironmentHttpClient } from "~/environments/primary/httpClient";
 import { runPrimaryHttp } from "~/lib/runtime";
 

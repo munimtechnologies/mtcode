@@ -1,5 +1,5 @@
-import type { ModelSelection, PullRequestRanking } from "@t3tools/contracts";
-import { PullRequestOperationError } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type PullRequestRanking, PullRequestOperationError } from "@t3tools/contracts/pullRequest";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

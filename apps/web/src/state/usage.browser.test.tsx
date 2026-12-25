@@ -1,9 +1,5 @@
-import {
-  EnvironmentId,
-  UsageDay,
-  USAGE_CONTRACT_VERSION,
-  type UsageProviderKind,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { UsageDay, USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@t3tools/contracts/usage";
 import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 

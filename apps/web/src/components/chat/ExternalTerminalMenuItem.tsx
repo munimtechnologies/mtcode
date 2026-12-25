@@ -1,8 +1,6 @@
-import {
-  EXTERNAL_TERMINALS,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EXTERNAL_TERMINALS } from "@t3tools/contracts/externalTerminal";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
 import { TerminalIcon } from "lucide-react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useRemoteOpenResolution } from "~/remoteOpen";

@@ -1,8 +1,5 @@
-import type {
-  ProviderAccountLoginEvent,
-  ServerProvider,
-  ServerProviderAccountLogin,
-} from "@t3tools/contracts";
+import type { ProviderAccountLoginEvent } from "@t3tools/contracts/providerAccountLogin";
+import type { ServerProvider, ServerProviderAccountLogin } from "@t3tools/contracts/server";
 
 /**
  * Client-side view of one sign-in attempt. Phases advance only forward

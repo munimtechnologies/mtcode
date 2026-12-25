@@ -1,4 +1,4 @@
-import type { PluginMarketplaceNotice } from "@t3tools/contracts";
+import type { PluginMarketplaceNotice } from "@t3tools/contracts/pluginMarketplace";
 import { Link } from "@tanstack/react-router";
 import {
   CheckIcon,

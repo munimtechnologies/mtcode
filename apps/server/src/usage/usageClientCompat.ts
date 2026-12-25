@@ -16,7 +16,7 @@ import {
   USAGE_CONTRACT_VERSION,
   type UsageProviderKind,
   type UsageSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/usage";
 
 const HOSTED_PROVIDER_SET = new Set<string>(HOSTED_USAGE_PROVIDER_KINDS);
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import type { V2ThreadReadResponse } from "effect-codex-app-server/schema";
-import { OrchestrationGetAgentHistoryResult } from "@t3tools/contracts";
+import { OrchestrationGetAgentHistoryResult } from "@t3tools/contracts/agentConversationHistory";
 import * as Schema from "effect/Schema";
 import { codexHistoryEntry, readCodexAgentHistory } from "./codexAgentHistory.ts";
 

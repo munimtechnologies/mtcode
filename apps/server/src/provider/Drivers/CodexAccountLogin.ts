@@ -23,10 +23,10 @@ import * as CodexSchema from "effect-codex-app-server/schema";
 
 import {
   ProviderAccountLoginError,
-  type CodexSettings,
   type ProviderAccountLoginEvent,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerAccountLogin";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { CodexSettings } from "@t3tools/contracts/settings";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -39,9 +39,7 @@ import type {
 
 const LOGIN_FORCE_KILL_AFTER = "2 seconds" as const;
 
-const isLoginCompleted = Schema.is(
-  CodexSchema.ServerNotification__AccountLoginCompletedNotification,
-);
+const isLoginCompleted = Schema.is(CodexSchema.V2AccountLoginCompletedNotification);
 
 interface CodexAccountLoginInput {
   readonly instanceId: ProviderInstanceId;

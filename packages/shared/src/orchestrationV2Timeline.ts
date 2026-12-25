@@ -1,12 +1,11 @@
-import {
-  MessageId,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2Run,
-  type OrchestrationV2RunAttempt,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2UserMessageInputIntent,
-  type RunId,
-} from "@t3tools/contracts";
+import { MessageId, type RunId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2Run,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2TurnItem,
+  OrchestrationV2UserMessageInputIntent,
+} from "@t3tools/contracts/orchestrationV2";
 
 export function withPreviousProviderTurnUsage(
   turns: ReadonlyArray<OrchestrationV2ProviderTurn>,
@@ -24,8 +23,9 @@ export function withPreviousProviderTurnUsage(
   return tokenUsage === undefined ? next : { ...next, tokenUsage };
 }
 
-type TimelineRun = Pick<OrchestrationV2Run, "id" | "status"> &
-  Partial<Pick<OrchestrationV2Run, "startedAt">>;
+type TimelineRun = Pick<OrchestrationV2Run, "id" | "status"> & {
+  readonly startedAt?: OrchestrationV2Run["startedAt"] | string;
+};
 type TimelineRunAttempt = Pick<OrchestrationV2RunAttempt, "runId" | "rootNodeId" | "status">;
 type TimelineTurnItem = Pick<OrchestrationV2TurnItem, "type" | "runId" | "nodeId"> & {
   readonly status?: OrchestrationV2TurnItem["status"];

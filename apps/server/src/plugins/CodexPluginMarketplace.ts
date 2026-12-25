@@ -22,8 +22,6 @@ import * as CodexClient from "effect-codex-app-server/client";
 import { CursorSettings } from "@t3tools/provider-cursor/settings";
 
 import {
-  ClaudeSettings,
-  CodexSettings,
   PluginMarketplaceNotFoundError,
   PluginMarketplaceOperationError,
   PluginMarketplaceUnavailableError,
@@ -47,7 +45,8 @@ import {
   type PluginMarketplaceSkill,
   type PluginMarketplaceSourceType,
   type PluginMarketplaceHarnessId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pluginMarketplace";
+import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -1661,11 +1660,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
       if (Option.isNone(root) || Option.isNone(resolved)) return null;
       const relative = path.relative(root.value, resolved.value);
       if (relative === "" || relative === ".") return resolved.value;
-      if (
-        relative === ".." ||
-        relative.startsWith(`..${path.sep}`) ||
-        path.isAbsolute(relative)
-      ) {
+      if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
         return null;
       }
       return resolved.value;
@@ -1701,9 +1696,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
           ...(server.env_vars ?? []),
           ...(server.bearer_token_env_var ? [server.bearer_token_env_var] : []),
           ...Object.keys(server.env ?? {}),
-        ].filter(
-          (name, index, values) => name.trim().length > 0 && values.indexOf(name) === index,
-        );
+        ].filter((name, index, values) => name.trim().length > 0 && values.indexOf(name) === index);
         return {
           id,
           name: displayNameFromId(id),
@@ -1879,9 +1872,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
       ],
       { concurrency: 3 },
     );
-    const hasDeclaredHook = record.directExtensions.some(
-      (extension) => extension.kind === "hook",
-    );
+    const hasDeclaredHook = record.directExtensions.some((extension) => extension.kind === "hook");
     const local = [
       ...commands,
       ...agents,
@@ -1940,24 +1931,22 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
     return body.value.text;
   });
 
-  const loadRemoteMcpServers = Effect.fn("CodexPluginMarketplace.loadRemoteMcpServers")(
-    function* (
-      source: RemotePluginPreviewSource,
-      relativePath: string,
-    ): Effect.fn.Return<ReadonlyArray<PluginMarketplaceMcpServer>> {
-      const raw = yield* readRemoteText(remoteRawUrl(source, relativePath));
-      if (!raw) return [];
-      const unknown = yield* decodeUnknownJson(raw).pipe(Effect.option);
-      if (Option.isNone(unknown)) return [];
-      const wrapped = decodeWrappedMcpServerMap(unknown.value);
-      const serverMap = Option.isSome(wrapped)
-        ? (wrapped.value.mcpServers ?? wrapped.value.mcp_servers)
-        : undefined;
-      const decoded = serverMap ? Option.some(serverMap) : decodeMcpServerMap(unknown.value);
-      if (Option.isNone(decoded)) return [];
-      return mapMcpServers(decoded.value);
-    },
-  );
+  const loadRemoteMcpServers = Effect.fn("CodexPluginMarketplace.loadRemoteMcpServers")(function* (
+    source: RemotePluginPreviewSource,
+    relativePath: string,
+  ): Effect.fn.Return<ReadonlyArray<PluginMarketplaceMcpServer>> {
+    const raw = yield* readRemoteText(remoteRawUrl(source, relativePath));
+    if (!raw) return [];
+    const unknown = yield* decodeUnknownJson(raw).pipe(Effect.option);
+    if (Option.isNone(unknown)) return [];
+    const wrapped = decodeWrappedMcpServerMap(unknown.value);
+    const serverMap = Option.isSome(wrapped)
+      ? (wrapped.value.mcpServers ?? wrapped.value.mcp_servers)
+      : undefined;
+    const decoded = serverMap ? Option.some(serverMap) : decodeMcpServerMap(unknown.value);
+    if (Option.isNone(decoded)) return [];
+    return mapMcpServers(decoded.value);
+  });
 
   const loadRemoteMarkdownDescription = Effect.fn(
     "CodexPluginMarketplace.loadRemoteMarkdownDescription",
@@ -2164,10 +2153,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
       developer: manifestDeveloper(manifest, plugin.detail.developer),
       version: cleanText(manifest.version, plugin.detail.version),
       homepage: sanitizeRemoteUrl(
-        manifest.interface?.websiteURL ??
-          manifest.homepage ??
-          plugin.detail.homepage ??
-          undefined,
+        manifest.interface?.websiteURL ?? manifest.homepage ?? plugin.detail.homepage ?? undefined,
       ),
       repository: sanitizeRemoteUrl(
         manifest.repository ?? plugin.detail.repository ?? source.repositoryUrl,
@@ -2407,8 +2393,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
         { concurrency: 2 },
       ).pipe(
         Effect.mapError(
-          (cause) =>
-            new PluginMarketplaceUnavailableError({ reason: "codex_unavailable", cause }),
+          (cause) => new PluginMarketplaceUnavailableError({ reason: "codex_unavailable", cause }),
         ),
       );
       if (result.code !== 0 || result.stdoutInvalidUtf8 || result.stdoutTruncated) {
@@ -2445,8 +2430,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
             ? {
                 label: marketplaceLabel(record.marketplaceName, manifest.interface?.displayName),
                 category:
-                  manifest.plugins.find((plugin) => plugin.name === record.name)?.category ??
-                  null,
+                  manifest.plugins.find((plugin) => plugin.name === record.name)?.category ?? null,
               }
             : undefined,
         );
@@ -2455,10 +2439,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
       if (runtimeAvailable) {
         const known = new Set(entries.map((entry) => entry.id));
         for (const plugin of runtimeInstalled.success) {
-          if (
-            plugin.marketplaceName !== CODEX_CURATED_REMOTE_MARKETPLACE ||
-            known.has(plugin.id)
-          ) {
+          if (plugin.marketplaceName !== CODEX_CURATED_REMOTE_MARKETPLACE || known.has(plugin.id)) {
             continue;
           }
           entries.push(codexEntryFromInstalledRuntimePlugin(plugin));
@@ -2528,9 +2509,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
           "./.claude-plugin/marketplace.json",
         );
         if (!manifestPath) continue;
-        const manifest = yield* readJsonFile(manifestPath, MarketplaceManifest).pipe(
-          Effect.option,
-        );
+        const manifest = yield* readJsonFile(manifestPath, MarketplaceManifest).pipe(Effect.option);
         if (Option.isNone(manifest)) continue;
         for (const plugin of manifest.value.plugins) {
           marketplaceMetadata.set(`${plugin.name}@${marketplace.name}`, plugin);
@@ -2543,8 +2522,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
         if (available.has(plugin.id)) continue;
         const separator = plugin.id.lastIndexOf("@");
         const name = separator === -1 ? plugin.id : plugin.id.slice(0, separator);
-        const marketplaceName =
-          separator === -1 ? "claude-local" : plugin.id.slice(separator + 1);
+        const marketplaceName = separator === -1 ? "claude-local" : plugin.id.slice(separator + 1);
         const metadata = marketplaceMetadata.get(plugin.id);
         available.set(plugin.id, {
           pluginId: plugin.id,
@@ -3126,14 +3104,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
         .toSorted((left, right) => left.name.localeCompare(right.name));
       const extensions =
         inventory.hookCount > 0
-          ? [
-              marketplaceExtension(
-                "hook",
-                "lifecycle-hooks",
-                "Plugin lifecycle hooks.",
-                undefined,
-              ),
-            ]
+          ? [marketplaceExtension("hook", "lifecycle-hooks", "Plugin lifecycle hooks.", undefined)]
           : [];
       const contents = {
         ...plugin.detail.contents,
@@ -3193,9 +3164,7 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
     const snapshot = yield* getSnapshot();
     const merged = mergeLoadedListings(listingSiblings(snapshot.plugins, plugin));
     const logoDataUrl = yield* loadLogoDataUrl(merged.logoPath);
-    const loaded = yield* loadRemotePreview(merged).pipe(
-      Effect.orElseSucceed(() => merged.detail),
-    );
+    const loaded = yield* loadRemotePreview(merged).pipe(Effect.orElseSucceed(() => merged.detail));
     return {
       ...loaded,
       installed: merged.detail.installed,
@@ -3392,67 +3361,69 @@ export const makeWithOptions = Effect.fn("makeWithOptions")(function* (
     return { pluginId, connections } satisfies PluginMarketplaceMcpAuthState;
   });
 
-  const resolveMcpAuthTarget = Effect.fn("CodexPluginMarketplace.resolveMcpAuthTarget")(
-    function* (pluginId: string, harness: PluginMarketplaceHarnessId, serverId: string) {
-      if (harness !== "codex" && harness !== "claude" && harness !== "cursor") {
-        return yield* new PluginMarketplaceOperationError({
-          operation: "authenticate",
-          pluginId,
-          detail: `${harness} does not support managed MCP authentication.`,
-        });
-      }
-      const candidates = yield* loadMcpAuthCandidates(pluginId);
-      const candidate = candidates.find(
-        (item) => item.target.harness === harness && item.server.id === serverId,
-      );
-      if (!candidate) {
-        return yield* new PluginMarketplaceOperationError({
-          operation: "authenticate",
-          pluginId,
-          detail: "This installed package does not expose that remote MCP server.",
-        });
-      }
-      if (harness === "cursor") {
-        return yield* new PluginMarketplaceOperationError({
-          operation: "authenticate",
-          pluginId,
-          detail: "Cursor manages MCP authentication in its own Marketplace UI.",
-        });
-      }
-      if (!options.mcpOAuthRuntime) {
-        return yield* new PluginMarketplaceOperationError({
-          operation: "authenticate",
-          pluginId,
-          detail: "MCP authentication is unavailable on this environment.",
-        });
-      }
-      const statuses = yield* options.mcpOAuthRuntime.status(harness).pipe(
-        Effect.mapError(
-          (error) =>
-            new PluginMarketplaceOperationError({
-              operation: "authenticate",
-              pluginId,
-              detail: `${mcpHarnessLabel(harness)} could not report MCP authentication status for '${serverId}'.`,
-              cause: error,
-            }),
-        ),
-      );
-      const native = resolveNativeMcpStatus(
-        harness,
-        candidate.packageName,
-        candidate.server,
-        statuses,
-      );
-      if (!native) {
-        return yield* new PluginMarketplaceOperationError({
-          operation: "authenticate",
-          pluginId,
-          detail: `This MCP server is not registered in ${harness} yet. Reload the provider after installation.`,
-        });
-      }
-      return { candidate, native, harness } as const;
-    },
-  );
+  const resolveMcpAuthTarget = Effect.fn("CodexPluginMarketplace.resolveMcpAuthTarget")(function* (
+    pluginId: string,
+    harness: PluginMarketplaceHarnessId,
+    serverId: string,
+  ) {
+    if (harness !== "codex" && harness !== "claude" && harness !== "cursor") {
+      return yield* new PluginMarketplaceOperationError({
+        operation: "authenticate",
+        pluginId,
+        detail: `${harness} does not support managed MCP authentication.`,
+      });
+    }
+    const candidates = yield* loadMcpAuthCandidates(pluginId);
+    const candidate = candidates.find(
+      (item) => item.target.harness === harness && item.server.id === serverId,
+    );
+    if (!candidate) {
+      return yield* new PluginMarketplaceOperationError({
+        operation: "authenticate",
+        pluginId,
+        detail: "This installed package does not expose that remote MCP server.",
+      });
+    }
+    if (harness === "cursor") {
+      return yield* new PluginMarketplaceOperationError({
+        operation: "authenticate",
+        pluginId,
+        detail: "Cursor manages MCP authentication in its own Marketplace UI.",
+      });
+    }
+    if (!options.mcpOAuthRuntime) {
+      return yield* new PluginMarketplaceOperationError({
+        operation: "authenticate",
+        pluginId,
+        detail: "MCP authentication is unavailable on this environment.",
+      });
+    }
+    const statuses = yield* options.mcpOAuthRuntime.status(harness).pipe(
+      Effect.mapError(
+        (error) =>
+          new PluginMarketplaceOperationError({
+            operation: "authenticate",
+            pluginId,
+            detail: `${mcpHarnessLabel(harness)} could not report MCP authentication status for '${serverId}'.`,
+            cause: error,
+          }),
+      ),
+    );
+    const native = resolveNativeMcpStatus(
+      harness,
+      candidate.packageName,
+      candidate.server,
+      statuses,
+    );
+    if (!native) {
+      return yield* new PluginMarketplaceOperationError({
+        operation: "authenticate",
+        pluginId,
+        detail: `This MCP server is not registered in ${harness} yet. Reload the provider after installation.`,
+      });
+    }
+    return { candidate, native, harness } as const;
+  });
 
   const startMcpAuth = Effect.fn("CodexPluginMarketplace.startMcpAuth")(function* (
     pluginId: string,

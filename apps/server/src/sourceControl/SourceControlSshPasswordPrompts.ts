@@ -1,7 +1,7 @@
 import type {
   SourceControlSshPasswordPromptRequest,
   SourceControlSshPasswordPromptResolutionInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import { SshPasswordPrompt, type SshPasswordRequest } from "@t3tools/ssh/auth";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

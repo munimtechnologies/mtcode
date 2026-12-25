@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { resolveViewedImageAsset } from "./presentation.js";
 
 const DIR = "/Users/sheehanmunim/.codex/generated_images/01a0893b-2df3-73e0-b009-b5f547325e20";

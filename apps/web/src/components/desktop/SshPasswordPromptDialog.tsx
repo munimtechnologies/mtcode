@@ -1,4 +1,4 @@
-import type { DesktopSshPasswordPromptRequest } from "@t3tools/contracts";
+import type { DesktopSshPasswordPromptRequest } from "@t3tools/contracts/ipc";
 import { useSyncExternalStore } from "react";
 
 import { SshPasswordRequestDialog } from "../SshPasswordRequestDialog";

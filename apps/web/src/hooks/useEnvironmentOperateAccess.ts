@@ -1,9 +1,9 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { isElectron } from "../env";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentSessionState } from "../state/session";
-import { resolveRemoteOperateAccess } from "../components/settings/ProviderSettingsPanel.logic";
+import { resolveRemoteOperateAccess } from "@t3tools/client-runtime/provider-instance-settings";
 
 // Same split the provider settings use: the desktop app owns its primary
 // server outright; a browser session (primary or remote) checks the scopes

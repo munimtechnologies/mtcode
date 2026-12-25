@@ -7,12 +7,13 @@ import {
   makeWindowsPathReader,
   mergePathEntries,
   mergePathValues,
+  type PosixProbe,
   readFullEnvironmentFromLoginShell,
   readPathFromLaunchctl,
   readUserLoginShell,
   resolveWindowsEnvironment,
+  runPosixProbe,
   setWindowsPath,
-  type FullShellEnvironmentReader,
   WindowsPathRegistry,
   WindowsShellEnvironment,
 } from "@t3tools/shared/shell";
@@ -25,8 +26,6 @@ import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- the shared login shell probe runs synchronously through execFileSync.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 
@@ -63,16 +62,11 @@ const LOGIN_SHELL_ENV_NAMES = [
   "T3CODE_FEATURE_FLAGS",
 ] as const;
 const LOGIN_SHELL_TIMEOUT = Duration.seconds(5);
-const SLOW_LOGIN_SHELL_TIMEOUT_MS = 20_000;
+const SLOW_LOGIN_SHELL_TIMEOUT = Duration.seconds(20);
 
-type PosixShellProbeExecFile = NonNullable<Parameters<FullShellEnvironmentReader>[1]>;
-
-export const PosixShellProbeExecFile = Context.Reference<PosixShellProbeExecFile>(
-  "t3/os-jank/PosixShellProbeExecFile",
-  {
-    defaultValue: () => NodeChildProcess.execFileSync,
-  },
-);
+export const PosixShellProbe = Context.Reference<PosixProbe>("t3/os-jank/PosixShellProbe", {
+  defaultValue: () => runPosixProbe,
+});
 
 export const PosixAccountShell = Context.Reference<() => string | undefined>(
   "t3/os-jank/PosixAccountShell",
@@ -123,55 +117,49 @@ function applyLoginShellEnvironment(
 }
 
 // Fork: imports the whole login-shell environment (harvested shell env), not just PATH.
-export function hydratePosixEnvironment(
+export const hydratePosixEnvironment = Effect.fn("hydratePosixEnvironment")(function* (
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
-  readEnvironment: FullShellEnvironmentReader = readFullEnvironmentFromLoginShell,
-  execFile: PosixShellProbeExecFile = NodeChildProcess.execFileSync,
-): void {
-  let shellEnvironment: Partial<Record<string, string>> | undefined;
+) {
+  const probe = yield* PosixShellProbe;
+  const warn = (message: string) => (error: unknown) =>
+    Effect.sync(() => logPathHydrationWarning(message, error));
+  let shellEnvironment: Partial<Record<string, string>> = {};
   let waitedForSlowShell = false;
   for (const shell of listLoginShellCandidates(platform, env.SHELL)) {
-    try {
-      shellEnvironment = readEnvironment(shell, execFile);
-    } catch (error) {
-      logPathHydrationWarning(`Failed to read the environment from login shell ${shell}.`, error);
-      // A profile can be slow only while the machine boots. Wait for it once,
-      // here: providers copy this env when they are built, so a later read
-      // would never reach them.
-      if (!waitedForSlowShell && (error as NodeJS.ErrnoException | null)?.code === "ETIMEDOUT") {
-        waitedForSlowShell = true;
-        try {
-          shellEnvironment = readEnvironment(shell, (file, args, options) =>
-            execFile(file, args, {
-              ...options,
-              timeout: SLOW_LOGIN_SHELL_TIMEOUT_MS,
-            }),
+    shellEnvironment = yield* readFullEnvironmentFromLoginShell(shell, probe).pipe(
+      Effect.tapError(warn(`Failed to read the environment from login shell ${shell}.`)),
+      Effect.catchTags({
+        PosixProbeTimeoutError: (error) => {
+          if (waitedForSlowShell) return Effect.fail(error);
+          // A profile can be slow only while the machine boots. Wait for it once,
+          // here: providers copy this env when they are built, so a later read
+          // would never reach them.
+          waitedForSlowShell = true;
+          return readFullEnvironmentFromLoginShell(shell, probe, SLOW_LOGIN_SHELL_TIMEOUT).pipe(
+            Effect.tapError(warn(`Failed to read the environment from slow login shell ${shell}.`)),
           );
-        } catch (retryError) {
-          logPathHydrationWarning(
-            `Failed to read the environment from slow login shell ${shell}.`,
-            retryError,
-          );
-        }
-      }
-    }
+        },
+      }),
+      Effect.orElseSucceed(() => shellEnvironment),
+    );
 
-    if (shellEnvironment && Object.keys(shellEnvironment).length > 0) break;
+    if (Object.keys(shellEnvironment).length > 0) break;
   }
 
-  for (const [name, value] of Object.entries(shellEnvironment ?? {})) {
+  for (const [name, value] of Object.entries(shellEnvironment)) {
     if (isRuntimeOwnedEnvironmentName(name)) continue;
     if (!env[name] && value) {
       env[name] = value;
     }
   }
 
-  const shellPath = shellEnvironment?.PATH;
   const launchctlPath =
-    platform === "darwin" && !shellPath ? readPathFromLaunchctl(execFile) : undefined;
-  applyLoginShellEnvironment(env, platform, shellEnvironment ?? {}, launchctlPath);
-  if (!shellPath && !launchctlPath) {
+    platform === "darwin" && !shellEnvironment.PATH
+      ? yield* readPathFromLaunchctl(probe)
+      : undefined;
+  applyLoginShellEnvironment(env, platform, shellEnvironment, launchctlPath);
+  if (!shellEnvironment.PATH && !launchctlPath) {
     const withCliDirs = mergePathEntries(
       env.PATH,
       listExistingPosixCliDirs(env, platform).join(":"),
@@ -179,7 +167,7 @@ export function hydratePosixEnvironment(
     );
     if (withCliDirs) env.PATH = withCliDirs;
   }
-}
+});
 
 function hydratePosixHome(
   env: NodeJS.ProcessEnv,
@@ -250,10 +238,7 @@ export const fixPath = Effect.fn("fixPath")(function* (options?: {
     ),
   );
   if (options?.shellEnvironmentPrepared === true) return;
-  const execFile = yield* PosixShellProbeExecFile;
-  yield* Effect.sync(() =>
-    hydratePosixEnvironment(env, platform, readFullEnvironmentFromLoginShell, execFile),
-  ).pipe(
+  yield* hydratePosixEnvironment(env, platform).pipe(
     Effect.catchDefect((defect) =>
       Effect.sync(() => {
         logPathHydrationWarning("Failed to hydrate the user environment.", defect);

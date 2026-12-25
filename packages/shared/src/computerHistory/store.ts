@@ -9,7 +9,7 @@ import type {
   ComputerHistoryClearScope,
   ComputerHistoryTimeline,
   ComputerHistoryTimelineItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerHistory";
 
 import {
   type ComputerHistoryControlFile,

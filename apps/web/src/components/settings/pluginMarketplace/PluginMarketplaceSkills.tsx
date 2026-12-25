@@ -1,4 +1,4 @@
-import type { SkillInventory, SkillInventoryInstallation } from "@t3tools/contracts";
+import type { SkillInventory, SkillInventoryInstallation } from "@t3tools/contracts/skillInventory";
 import {
   fetchEnvironmentSkillInventory,
   filterSkillInventory,

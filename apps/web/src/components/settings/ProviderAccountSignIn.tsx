@@ -1,11 +1,9 @@
 import { CheckIcon, CopyIcon, ExternalLinkIcon, KeyRoundIcon, LoaderIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type {
-  EnvironmentId,
-  ProviderAccountLoginMode,
-  ProviderInstanceId,
-  ServerProviderAccountLogin,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderAccountLoginMode } from "@t3tools/contracts/providerAccountLogin";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderAccountLogin } from "@t3tools/contracts/server";
 
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type * as Cause from "effect/Cause";

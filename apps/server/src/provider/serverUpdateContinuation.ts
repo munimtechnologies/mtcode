@@ -1,4 +1,4 @@
-import { TurnId } from "@t3tools/contracts";
+import { TurnId } from "@t3tools/contracts/baseSchemas";
 
 /**
  * Key stamped into a provider session directory binding's runtime payload when

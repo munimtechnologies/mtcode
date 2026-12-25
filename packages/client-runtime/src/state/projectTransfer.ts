@@ -1,11 +1,10 @@
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   PROJECT_TRANSFER_CHUNK_BYTES,
-  type EnvironmentId,
-  type ProjectId,
   type ProjectTransferInput,
   type ProjectTransferResult,
   type ProjectTransferMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/projectTransfer";
 
 export type ProjectTransferRequest = (
   environmentId: EnvironmentId,

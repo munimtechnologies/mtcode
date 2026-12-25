@@ -1,4 +1,7 @@
-import { DEFAULT_SERVER_SETTINGS, MIN_PROVIDER_HEALTH_REFRESH_INTERVAL } from "@t3tools/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  MIN_PROVIDER_HEALTH_REFRESH_INTERVAL,
+} from "@t3tools/contracts/settings";
 import * as Duration from "effect/Duration";
 import { describe, expect, it } from "vite-plus/test";
 

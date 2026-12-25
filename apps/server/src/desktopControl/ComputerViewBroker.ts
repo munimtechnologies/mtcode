@@ -15,7 +15,7 @@ import {
   type ComputerViewQuality,
   type ComputerViewStreamEvent,
   type ComputerViewStreamInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerView";
 import {
   parseComputerViewDisplays,
   selectComputerViewDisplay,
@@ -34,7 +34,8 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as Ndjson from "effect/encoding/Ndjson";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import {
   buildComputerViewFrame,
@@ -191,7 +192,8 @@ export const make = Effect.gen(function* ComputerViewBrokerMake() {
     client.pending.clear();
     yield* Effect.forEach(
       orphaned,
-      (deferred) => Deferred.succeed(deferred, { errorMessage: "The desktop MCP process stopped." }),
+      (deferred) =>
+        Deferred.succeed(deferred, { errorMessage: "The desktop MCP process stopped." }),
       { discard: true },
     );
   });

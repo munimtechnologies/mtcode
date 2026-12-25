@@ -2,7 +2,7 @@ import type {
   AgentHistoryEntry,
   OrchestrationGetAgentHistoryInput,
   OrchestrationGetAgentHistoryResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentConversationHistory";
 
 const MAX_DETAIL_LENGTH = 8000;
 const MAX_JSON_DEPTH = 5;

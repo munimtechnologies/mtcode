@@ -8,8 +8,8 @@ import {
   type ComputerTaskSendRequest,
   type ComputerTaskSendResult,
   type ComputerTaskStreamEvent,
-  type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computers";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";

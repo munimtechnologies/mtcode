@@ -1,4 +1,5 @@
-import type { DesktopNotificationEvent, DesktopNotificationSettings } from "@t3tools/contracts";
+import type { DesktopNotificationEvent } from "@t3tools/contracts/ipc";
+import type { DesktopNotificationSettings } from "@t3tools/contracts/settings";
 import { type ReactNode, useEffect, useState } from "react";
 
 import {

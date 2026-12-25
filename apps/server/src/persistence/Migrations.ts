@@ -583,6 +583,23 @@ const migrationEntries = [
     () => import("./Migrations/172_PullRequestWatchCandidateIndex.ts"),
   ],
   [182, "RemoteResultIndex", () => import("./Migrations/173_RemoteResultIndex.ts")],
+  [183, "DeletedThreadIndex", () => import("./Migrations/174_DeletedThreadIndex.ts")],
+  [184, "RunProviderInstanceIndex", () => import("./Migrations/175_RunProviderInstanceIndex.ts")],
+  [185, "WorkflowStepThreadIndexes", () => import("./Migrations/176_WorkflowStepThreadIndexes.ts")],
+  [
+    186,
+    "ProviderAutoUpdateReleases",
+    () => import("./Migrations/177_ProviderAutoUpdateReleases.ts"),
+  ],
+  [187, "ScheduledTaskCreatedFrom", () => import("./Migrations/178_ScheduledTaskCreatedFrom.ts")],
+  [188, "ContextHandoffWindowIndex", () => import("./Migrations/179_ContextHandoffWindowIndex.ts")],
+  [
+    189,
+    "ScopedMessageSearchThreadTriggers",
+    () => import("./Migrations/180_ScopedMessageSearchThreadTriggers.ts"),
+  ],
+  [190, "RefreshEscapeSearchText", () => import("./Migrations/181_RefreshEscapeSearchText.ts")],
+  [191, "WorkflowStepMessage", () => import("./Migrations/182_WorkflowStepMessage.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -591,7 +608,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // on a 10 GB database. Startup screens warn before these, so tag new ones. Fork ids, mapped by name.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   69, 71, 73, 75, 77, 78, 81, 82, 90, 91, 94, 95, 97, 101, 103, 104, 108, 139, 142, 143, 148, 158,
-  162, 170, 172, 174, 177,
+  162, 170, 172, 174, 177, 190,
 ]);
 
 // The newest migration that can outlast the fixed 30-minute deadline of older service launchers on

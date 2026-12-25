@@ -2,7 +2,7 @@ import type {
   DesktopNotificationShowInput,
   DesktopNotificationShowResult,
   DesktopNotificationTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import {
   formatAgentNotificationContent,
   formatAgentNotificationTestContent,

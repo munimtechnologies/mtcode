@@ -12,7 +12,7 @@ import {
   sanitizeThreadTitle,
   toJsonSchemaObject,
 } from "./textGenerationUtils.ts";
-import { TextGenerationError } from "@t3tools/contracts";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { resolveAppDisplayName } from "./appDisplayName.ts";
 
 describe("buildCommitMessagePrompt", () => {

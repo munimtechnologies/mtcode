@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type OrchestrationProjectShell } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 

@@ -9,7 +9,7 @@ import {
   type ComputerViewFrameEvent,
   type ComputerViewInput,
   type ComputerViewQuality,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerView";
 import { readImageSize, type ComputerViewDisplayInfo } from "@t3tools/shared/computerView";
 
 export interface DesktopMcpToolCall {
