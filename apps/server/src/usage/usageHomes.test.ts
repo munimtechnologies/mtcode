@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ServerSettings } from "@t3tools/contracts";
+import { ServerSettings } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 
 import { listProviderHomeCandidates, scanHomePath } from "./usageHomes.ts";

@@ -28,7 +28,7 @@ import type {
   PluginMarketplaceMcpAuthState,
   PluginMarketplaceSetupAction,
   PluginMarketplaceSkill,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pluginMarketplace";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "~/components/ui/collapsible";

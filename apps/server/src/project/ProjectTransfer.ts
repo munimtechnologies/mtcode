@@ -3,14 +3,13 @@ import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
+import { CommandId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  ProjectId,
   ProjectTransferError,
   type ProjectTransferConfiguration,
   type ProjectTransferInput,
   type ProjectTransferResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/projectTransfer";
 import { resolveProjectScripts } from "@t3tools/shared/projectScripts";
 import {
   resolveProjectAgentBrowserAccess,

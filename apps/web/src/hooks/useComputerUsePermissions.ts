@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   DesktopComputerUsePermission,
   DesktopComputerUsePermissionsState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 
 function isDesktopHost(): boolean {
   return typeof window !== "undefined" && window.desktopBridge !== undefined;

@@ -1,4 +1,5 @@
-import { CommandId, ComputerTaskError, MessageId, ThreadId } from "@t3tools/contracts";
+import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ComputerTaskError } from "@t3tools/contracts/computers";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

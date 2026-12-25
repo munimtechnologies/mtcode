@@ -6,7 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as HttpClient from "effect/http/HttpClient";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProcessRunner from "../processRunner.ts";
 import {
@@ -18,7 +18,7 @@ import {
   type CodexPluginRuntime,
 } from "./CodexPluginMarketplace.ts";
 import type { McpOAuthRuntime } from "./McpOAuthRuntime.ts";
-import { PluginMarketplaceUnavailableError } from "@t3tools/contracts";
+import { PluginMarketplaceUnavailableError } from "@t3tools/contracts/pluginMarketplace";
 
 const processOutput = (stdout: string) => ({
   stdout,

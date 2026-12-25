@@ -3,15 +3,14 @@
  * Limits view's merge rules, one scenario per named fixture. Reached with
  * `/usage?limitsFixture=<name>` on a dev build; never bundled otherwise.
  */
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-  type UsageLimitSourceSnapshot,
-  UsageLimitSourceId,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ServerProviderUsageWindow,
+  UsageLimitSourceSnapshot,
+} from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

@@ -60,7 +60,7 @@ describe("clerkAppearance", () => {
       unsafe_disableDevelopmentModeWarnings: true,
     });
     expect(clerkAppearance.elements).toMatchObject({
-      logoBox: "justify-center",
+      logoBox: "justify-start",
       logoImage: "size-10 rounded-xl",
     });
   });

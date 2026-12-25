@@ -13,40 +13,50 @@ import {
   hasPendingKeys,
   movePendingKeys,
 } from "./components/chat/pendingKeys";
-import { countPreparingComposerImages } from "./components/chat/preparingComposerImages";
+import {
+  countPreparingComposerImages,
+  movePreparingComposerImagesToThread,
+} from "./components/chat/preparingComposerImages";
 import { base64Bytes } from "./lib/base64";
 import { elementContextToPreviewAnnotation } from "./lib/elementContext";
 import {
   CommandId,
-  ResponseContextRecord,
-  ElementContextDetails,
-  DEFAULT_MODEL,
-  DEFAULT_MODEL_BY_PROVIDER,
-  defaultInstanceIdForDriver,
   EnvironmentId,
   MessageId,
-  ModelSelection,
   ProjectId,
-  ProviderInstanceId,
-  ProviderInteractionMode,
-  ProviderDriverKind,
-  ProviderOptionSelection,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  ProviderOptionSelections,
-  PreviewAnnotationPayloadSchema,
-  PastedTextAttachmentSource,
-  type PreviewAnnotationPayload,
-  RuntimeMode,
-  ThreadContextRecord,
-  ThreadGroup,
-  sameThreadGroup,
-  EnvironmentContextRecord,
-  type ServerProvider,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
   ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  PastedTextAttachmentSource,
   SnapShotSource,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import {
+  ResponseContextRecord,
+  ElementContextDetails,
+  ThreadContextRecord,
+  EnvironmentContextRecord,
+} from "@t3tools/contracts/composerContext";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+import {
+  PreviewAnnotationPayloadSchema,
+  type PreviewAnnotationPayload,
+} from "@t3tools/contracts/ipc";
+import {
+  DEFAULT_MODEL,
+  DEFAULT_MODEL_BY_PROVIDER,
+  ProviderOptionSelection,
+  ProviderOptionSelections,
+} from "@t3tools/contracts/model";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ThreadGroup, sameThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import {
+  defaultInstanceIdForDriver,
+  ProviderInstanceId,
+  ProviderDriverKind,
+} from "@t3tools/contracts/providerInstance";
+import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   lazyScopedThreadKeySet,
   parseScopedProjectKey,
@@ -66,7 +76,9 @@ import {
   normalizeCustomModelSlug,
   normalizeModelSlug,
 } from "@t3tools/shared/model";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Option from "effect/Option";
 import type {
   EnvironmentShellState,
@@ -114,7 +126,7 @@ import { create } from "zustand";
 import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
 import { draftModelSelectionApplies } from "./lib/chatThreadActions";
-import { createDeferredStorage, createMemoryStorage } from "./lib/storage";
+import { createDeferredStorage, createMemoryStorage, mergeTabRecord } from "./lib/storage";
 import { getDefaultServerModel } from "./providerModels";
 import {
   replaceComposerContextReferences,
@@ -183,24 +195,6 @@ export function readStoredComposerDrafts() {
   return Object.values(readStoredComposerDraftState()?.draftsByThreadKey ?? {});
 }
 
-function mergeDraftRecord<V>(
-  stored: Readonly<Record<string, V>> | undefined,
-  local: Readonly<Record<string, V>>,
-  baseline: Readonly<Record<string, V>>,
-  mergeChanged?: (value: V, previous: V, stored: V | undefined, key: string) => V,
-): Record<string, V> {
-  const merged = { ...stored };
-  for (const key of new Set([...Object.keys(local), ...Object.keys(baseline)])) {
-    if (Equal.equals(local[key], baseline[key])) continue;
-    const value = local[key];
-    if (value === undefined) delete merged[key];
-    else if (mergeChanged && baseline[key] !== undefined)
-      merged[key] = mergeChanged(value, baseline[key], stored?.[key], key);
-    else merged[key] = value;
-  }
-  return merged;
-}
-
 /** Writes only what this tab changed since its last write over what other tabs saved since. */
 function mergeComposerDraftStates(
   stored: PersistedComposerDraftStoreState,
@@ -213,7 +207,7 @@ function mergeComposerDraftStates(
     return value === undefined ? {} : { [key]: value };
   };
   return {
-    draftsByThreadKey: mergeDraftRecord(
+    draftsByThreadKey: mergeTabRecord(
       stored.draftsByThreadKey,
       local.draftsByThreadKey,
       baseline.draftsByThreadKey,
@@ -227,12 +221,12 @@ function mergeComposerDraftStates(
           ? { ...draft, attachments: saved?.attachments ?? [] }
           : draft,
     ),
-    draftThreadsByThreadKey: mergeDraftRecord(
+    draftThreadsByThreadKey: mergeTabRecord(
       stored.draftThreadsByThreadKey,
       local.draftThreadsByThreadKey,
       baseline.draftThreadsByThreadKey,
     ),
-    logicalProjectDraftThreadKeyByLogicalProjectKey: mergeDraftRecord(
+    logicalProjectDraftThreadKeyByLogicalProjectKey: mergeTabRecord(
       stored.logicalProjectDraftThreadKeyByLogicalProjectKey,
       local.logicalProjectDraftThreadKeyByLogicalProjectKey,
       baseline.logicalProjectDraftThreadKeyByLogicalProjectKey,
@@ -3541,6 +3535,8 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (threadKey.length === 0) {
             return;
           }
+          const promotedTo = get().draftThreadsByThreadKey[threadKey]?.promotedTo ?? null;
+          const wasFollowUp = followUpDraftKeys.has(threadKey);
           set((state) => {
             const existing = state.draftThreadsByThreadKey[threadKey];
             if (!existing?.promotedTo) {
@@ -3555,6 +3551,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               },
             };
           });
+          if (wasFollowUp && promotedTo !== null) markFollowUpDraft(promotedTo);
         },
         clearDraftThread: (threadRef) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
@@ -4983,6 +4980,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (fromKey.length === 0 || toKey.length === 0 || fromKey === toKey) {
             return;
           }
+          const wasFollowUp = followUpDraftKeys.has(fromKey);
           set((state) => {
             const source = state.draftsByThreadKey[fromKey];
             const destination = state.draftsByThreadKey[toKey] ?? createEmptyThreadDraft();
@@ -5018,6 +5016,8 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             }
             return { draftsByThreadKey: nextDraftsByThreadKey };
           });
+          // Emptying the source dropped its mark; a refused move left it in place.
+          if (wasFollowUp && !followUpDraftKeys.has(fromKey)) markFollowUpDraft(to);
         },
       };
     },
@@ -5143,7 +5143,19 @@ export function subscribeMovedComposerDrafts(
   const unsubscribeMoves = subscribeMovedThreadDrafts({
     ...input,
     draftKeysAtom,
-    move: (from, to) => composerDraftStore.getState().moveComposerContent(from, to),
+    move: (from, to) => {
+      const store = composerDraftStore.getState();
+      if (
+        composerDraftHasUserContent(store.getComposerDraft(to)) ||
+        countPreparingComposerImages(composerTargetKey(to)) > 0
+      ) {
+        return;
+      }
+      store.moveComposerContent(from, to);
+      // A finished image joining the draft can trigger this move while its placeholder is still
+      // listed; the intake drops that one in the same tick, and only the unfinished ones follow.
+      queueMicrotask(() => movePreparingComposerImagesToThread(composerTargetKey(from), to));
+    },
   });
   return () => {
     unsubscribeMoves();
@@ -5294,6 +5306,24 @@ function sameStringSet(left: ReadonlySet<string>, right: ReadonlySet<string>): b
   return true;
 }
 
+// Drafts begun while their thread's turn was active stay in that thread on send-and-next even
+// after visiting another thread or remounting the composer; clearing the draft clears the mark.
+const followUpDraftKeys = new Set<string>();
+
+export function markFollowUpDraft(target: ComposerThreadTarget): void {
+  const state = useComposerDraftStore.getState();
+  const key = resolveComposerDraftKey(state, target);
+  if (key && composerDraftHasUserContent(state.draftsByThreadKey[key])) {
+    followUpDraftKeys.add(key);
+  }
+}
+
+export function isFollowUpDraft(target: ComposerThreadTarget): boolean {
+  const state = useComposerDraftStore.getState();
+  const key = resolveComposerDraftKey(state, target);
+  return key !== null && followUpDraftKeys.has(key);
+}
+
 // Transition-only store: sidebar thread rows only wake when a draft flips empty <-> non-empty,
 // not on every keystroke in an already non-empty composer.
 const useUnsentDraftKeysStore = create<{ readonly keys: ReadonlySet<string> }>(() => ({
@@ -5306,6 +5336,12 @@ useComposerDraftStore.subscribe((next, previous) => {
     next.draftThreadsByThreadKey === previous.draftThreadsByThreadKey
   ) {
     return;
+  }
+  for (const key of followUpDraftKeys) {
+    const draft = next.draftsByThreadKey[key];
+    if (draft !== previous.draftsByThreadKey[key] && !composerDraftHasUserContent(draft)) {
+      followUpDraftKeys.delete(key);
+    }
   }
   const nextKeys = computeUnsentDraftKeys(next);
   if (!sameStringSet(useUnsentDraftKeysStore.getState().keys, nextKeys)) {

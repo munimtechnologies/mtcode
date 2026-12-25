@@ -8,7 +8,8 @@ import {
   getBrowseLeafPathSegment,
 } from "@t3tools/client-runtime/state/projects";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectTransferMode } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectTransferMode } from "@t3tools/contracts/projectTransfer";
 import type { SidebarProjectGroupMember } from "../../sidebarProjectGrouping";
 import { useEnvironments } from "../../state/environments";
 import { projectEnvironment } from "../../state/projects";

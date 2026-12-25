@@ -183,6 +183,16 @@ export const make = Effect.gen(function* () {
       (event as { preventDefault?: () => void } | undefined)?.preventDefault?.();
     }
   });
+  // open-file can too, and a remote managed policy can hold configure back for seconds.
+  const pendingOpenFiles: Array<string> = [];
+  let handleOpenFile = (file: string): void => {
+    pendingOpenFiles.push(file);
+  };
+  yield* electronApp.on("open-file", (event: { preventDefault: () => void }, file: string) => {
+    if (!DesktopWebLinks.isWebPageFile(file)) return;
+    event.preventDefault();
+    handleOpenFile(file);
+  });
 
   yield* Effect.acquireRelease(
     Effect.try({
@@ -422,11 +432,10 @@ export const make = Effect.gen(function* () {
         return true;
       };
       for (const url of pendingOpenUrls.splice(0)) handleOpenUrl(url);
-      yield* electronApp.on("open-file", (event: { preventDefault: () => void }, path: string) => {
-        if (!DesktopWebLinks.isWebPageFile(path)) return;
-        event.preventDefault();
-        void runPromise(webLinks.receive(NodeURL.pathToFileURL(path).href));
-      });
+      handleOpenFile = (file) => {
+        void runPromise(webLinks.receive(NodeURL.pathToFileURL(file).href));
+      };
+      for (const file of pendingOpenFiles.splice(0)) handleOpenFile(file);
       const appSchemePrefix = `${scheme}://`;
       let relaunchAfterQuit = false;
       handleSecondInstance = (argv, additionalData) => {

@@ -2,7 +2,10 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import type { AgentHistoryEntry, OrchestrationGetAgentHistoryResult } from "@t3tools/contracts";
+import type {
+  AgentHistoryEntry,
+  OrchestrationGetAgentHistoryResult,
+} from "@t3tools/contracts/agentConversationHistory";
 import * as Schema from "effect/Schema";
 import {
   agentHistoryEntry,

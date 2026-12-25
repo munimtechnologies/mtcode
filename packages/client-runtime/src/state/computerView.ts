@@ -1,11 +1,11 @@
-import {
-  WS_METHODS,
-  type ComputerViewDisplay,
-  type ComputerViewFrameEvent,
-  type ComputerViewStreamEvent,
-} from "@t3tools/contracts";
+import type {
+  ComputerViewDisplay,
+  ComputerViewFrameEvent,
+  ComputerViewStreamEvent,
+} from "@t3tools/contracts/computerView";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { subscribe, type EnvironmentRpcInput } from "../rpc/client.ts";

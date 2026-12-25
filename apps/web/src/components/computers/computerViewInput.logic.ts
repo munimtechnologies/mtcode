@@ -3,7 +3,10 @@
  * for the remote machine. Coordinates entering these helpers are already in
  * remote screen space (see mapViewerPointToScreen in @t3tools/shared).
  */
-import { COMPUTER_VIEW_MAX_WIDTH_LIMIT, type ComputerViewInput } from "@t3tools/contracts";
+import {
+  COMPUTER_VIEW_MAX_WIDTH_LIMIT,
+  type ComputerViewInput,
+} from "@t3tools/contracts/computerView";
 
 /** Pointer movement below this many remote-screen pixels stays a click. */
 export const COMPUTER_VIEW_DRAG_THRESHOLD_PX = 5;

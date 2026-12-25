@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import { HttpClientError } from "effect/http";
+import * as HttpClientError from "effect/http/HttpClientError";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";

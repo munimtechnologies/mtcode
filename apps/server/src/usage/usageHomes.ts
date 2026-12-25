@@ -17,7 +17,8 @@
  */
 import * as NodePath from "node:path";
 
-import type { ServerSettings, UsageProviderKind } from "@t3tools/contracts";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { UsageProviderKind } from "@t3tools/contracts/usage";
 
 /**
  * Providers whose usage lives in JSONL transcript homes that instances can

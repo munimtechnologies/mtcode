@@ -1,7 +1,8 @@
 import { EnvironmentSupervisor } from "@t3tools/client-runtime/connection";
 import { createEnvironmentQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
 import { ThreadSnapshotLoader } from "@t3tools/client-runtime/state/threads";
-import type { OrchestrationV2ThreadDetailSnapshot, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadDetailSnapshot } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";

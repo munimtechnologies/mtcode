@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 export interface WorkspaceTab {
   readonly key: string;

@@ -1,4 +1,5 @@
-import type { RuntimeMode, ServerProvider } from "@t3tools/contracts";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 export type CodexSessionStatus =
   | "idle"

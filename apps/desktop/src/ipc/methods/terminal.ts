@@ -1,5 +1,5 @@
 import { requestTerminalPermission as requestPermission } from "../../terminal/terminalPermissions.ts";
-import { ExternalTerminalId, OpenExternalTerminalInput } from "@t3tools/contracts";
+import { ExternalTerminalId, OpenExternalTerminalInput } from "@t3tools/contracts/externalTerminal";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { DesktopEnvironment } from "../../app/DesktopEnvironment.ts";

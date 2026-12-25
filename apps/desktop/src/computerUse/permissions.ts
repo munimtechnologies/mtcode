@@ -8,7 +8,7 @@ import type {
   DesktopComputerUsePermission,
   DesktopComputerUsePermissionsState,
   DesktopComputerUsePrivacyPane,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import {
   MTCODE_CHROME_EXTENSION_ID as CHROME_EXTENSION_ID,
   MTCODE_CHROME_NATIVE_HOST,

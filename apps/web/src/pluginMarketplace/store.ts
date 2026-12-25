@@ -2,7 +2,7 @@ import type {
   PluginMarketplaceDetail,
   PluginMarketplaceNotice,
   PluginMarketplacePlugin,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pluginMarketplace";
 import { create } from "zustand";
 
 import {

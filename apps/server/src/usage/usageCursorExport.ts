@@ -19,8 +19,10 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
-import type { UsageTokenTotals } from "@t3tools/contracts";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import type { UsageTokenTotals } from "@t3tools/contracts/usage";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Effect from "effect/Effect";
 
 import type { UsageRecord } from "@t3tools/provider-core/server/usage";

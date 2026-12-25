@@ -1,14 +1,16 @@
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
   type AuthEnvironmentScope,
   AuthSessionState,
-  EnvironmentAuthInvalidError,
-  type EnvironmentId,
-  EnvironmentOperationForbiddenError,
-  EnvironmentScopeRequiredError,
-  type ServerConfig,
   sessionGrantsScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
+import {
+  EnvironmentAuthInvalidError,
+  EnvironmentOperationForbiddenError,
+} from "@t3tools/contracts/environmentHttp";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -16,7 +18,8 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { mapRemoteEnvironmentError } from "../connection/errors.ts";
 import type * as EnvironmentRegistry from "../connection/registry.ts";
@@ -132,7 +135,7 @@ function makeEnvironmentSessionAtoms<R, E>(
   // createServerEnvironmentAtoms(...).configValueAtom instead.
   const initialConfigValueAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get): ServerConfig | null =>
-      pipe(
+      Function.pipe(
         get(initialConfigAtom(environmentId)),
         AsyncResult.value,
         Option.flatten,

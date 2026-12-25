@@ -14,7 +14,7 @@
  */
 import * as NodeOS from "node:os";
 
-import { DESKTOP_MCP_SERVER_NAME } from "@t3tools/contracts";
+import { DESKTOP_MCP_SERVER_NAME } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

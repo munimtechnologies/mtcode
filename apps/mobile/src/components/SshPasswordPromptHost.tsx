@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, View } from "react-native";
 
-import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts";
+import type { SourceControlSshPasswordPromptRequest } from "@t3tools/contracts/sourceControl";
 
 import { useThemeColor } from "../lib/useThemeColor";
 import { AppText, AppTextInput } from "./ui/AppText";

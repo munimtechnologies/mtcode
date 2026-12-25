@@ -1,11 +1,11 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   COMPUTER_VIEW_MAX_WIDTH_LIMIT,
   type ComputerViewInput,
   type ComputerViewQuality,
-  type EnvironmentId,
-  type ExecutionEnvironmentPlatformOs,
-  type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerView";
+import type { ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { mapViewerPointToScreen } from "@t3tools/shared/computerView";
 import {
   EyeIcon,

@@ -1,4 +1,5 @@
-import type { MessageId, OrchestrationV2ConversationMessage, RunId } from "@t3tools/contracts";
+import type { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
 import { formatAgentCompletionPreview } from "@t3tools/shared/agentAwareness";
 
 type PreviewMessage = Pick<

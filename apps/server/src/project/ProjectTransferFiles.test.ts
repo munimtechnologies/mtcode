@@ -5,7 +5,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeChildProcess from "node:child_process";
 import * as tar from "tar";
-import { PROJECT_TRANSFER_CHUNK_BYTES } from "@t3tools/contracts";
+import { PROJECT_TRANSFER_CHUNK_BYTES } from "@t3tools/contracts/projectTransfer";
 import { ProjectTransferFiles } from "./ProjectTransferFiles.ts";
 
 let root: string;

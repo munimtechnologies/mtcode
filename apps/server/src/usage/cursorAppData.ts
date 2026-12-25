@@ -8,7 +8,8 @@
  *
  * @module usage/cursorAppData
  */
-import { resolveProviderInstanceEnabled, type ProviderInstanceConfigMap } from "@t3tools/contracts";
+import type { ProviderInstanceConfigMap } from "@t3tools/contracts/providerInstance";
+import { resolveProviderInstanceEnabled } from "@t3tools/contracts/settings";
 
 /** True when at least one configured Cursor-driver instance is on and allowed usage access. */
 export function hasCursorInstanceAllowingUsage(configMap: ProviderInstanceConfigMap): boolean {

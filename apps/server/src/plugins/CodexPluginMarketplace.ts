@@ -22,8 +22,6 @@ import * as CodexClient from "effect-codex-app-server/client";
 import { CursorSettings } from "@t3tools/provider-cursor/settings";
 
 import {
-  ClaudeSettings,
-  CodexSettings,
   PluginMarketplaceNotFoundError,
   PluginMarketplaceOperationError,
   PluginMarketplaceUnavailableError,
@@ -47,7 +45,8 @@ import {
   type PluginMarketplaceSkill,
   type PluginMarketplaceSourceType,
   type PluginMarketplaceHarnessId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pluginMarketplace";
+import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";

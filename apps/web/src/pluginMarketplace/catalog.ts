@@ -3,7 +3,7 @@ import type {
   PluginMarketplaceHarnessId,
   PluginMarketplaceHarnessSupport,
   PluginMarketplacePlugin,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pluginMarketplace";
 
 export const MARKETPLACE_HARNESSES = ["codex", "claude", "cursor"] as const;
 

@@ -3,7 +3,7 @@
  * desktop client keeps its session options. Every key is optional in storage
  * so a newer build adding a setting never discards what was saved before.
  */
-import { COMPUTER_VIEW_MAX_FRAME_RATE, ComputerViewQuality } from "@t3tools/contracts";
+import { COMPUTER_VIEW_MAX_FRAME_RATE, ComputerViewQuality } from "@t3tools/contracts/computerView";
 import * as Schema from "effect/Schema";
 import { useCallback, useMemo } from "react";
 

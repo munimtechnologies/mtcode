@@ -1,10 +1,10 @@
-import type {
-  ProviderInstanceConfig,
-  ServerProviderSkill,
-  SkillInventory,
-  SkillInventoryInstallation,
-} from "@t3tools/contracts";
-import { ClaudeSettings, CodexSettings, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  type ProviderInstanceConfig,
+  ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import type { ServerProviderSkill } from "@t3tools/contracts/server";
+import type { SkillInventory, SkillInventoryInstallation } from "@t3tools/contracts/skillInventory";
+import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

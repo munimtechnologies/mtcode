@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting } from "@t3tools/contracts";
+import type { PreviewViewportSetting } from "@t3tools/contracts/preview";
 
 export type PreviewGuestViewportOverride =
   | { readonly clear: true }

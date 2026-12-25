@@ -1,5 +1,5 @@
 import { createElement, type SVGProps } from "react";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { AntigravityIcon, ClaudeAI, DevinIcon, Icon, OpenAI } from "../Icons";
 import { providerClients } from "../settings/providerDriverMeta";

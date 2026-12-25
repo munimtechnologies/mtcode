@@ -1,8 +1,7 @@
-import type { AgentFeedbackMode } from "@t3tools/contracts";
-import type { V2TurnStartParams__AdditionalContextEntry } from "effect-codex-app-server/schema";
+import { type AgentFeedbackMode, DESKTOP_MCP_SERVER_NAME } from "@t3tools/contracts/settings";
+import type { V2AdditionalContextEntry } from "effect-codex-app-server/schema";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 
-import { DESKTOP_MCP_SERVER_NAME } from "@t3tools/contracts";
 import {
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
@@ -92,7 +91,7 @@ export function buildCodexAdditionalContext(
     readonly desktopToolsAvailable?: boolean;
     readonly computerHomeWorkspace?: boolean;
   },
-): Record<string, V2TurnStartParams__AdditionalContextEntry> {
+): Record<string, V2AdditionalContextEntry> {
   const availability = normalizeAvailability(toolsAvailable);
   const tools = extraToolInstructions({ browserToolsAvailable: toolsAvailable, ...options });
   const desktopTools = desktopToolInstructions({

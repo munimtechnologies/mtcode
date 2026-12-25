@@ -4,7 +4,7 @@ import type {
   ComputerHistoryClearScope,
   ComputerHistoryStatus,
   ComputerHistoryTimelineItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerHistory";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 
 import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSettings";

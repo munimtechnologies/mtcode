@@ -1,4 +1,4 @@
-import type { PluginMarketplacePlugin } from "@t3tools/contracts";
+import type { PluginMarketplacePlugin } from "@t3tools/contracts/pluginMarketplace";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

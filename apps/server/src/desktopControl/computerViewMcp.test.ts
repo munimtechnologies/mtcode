@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { COMPUTER_VIEW_MIN_INTERVAL_MS } from "@t3tools/contracts";
+import { COMPUTER_VIEW_MIN_INTERVAL_MS } from "@t3tools/contracts/computerView";
 
 import {
   buildComputerViewFrame,

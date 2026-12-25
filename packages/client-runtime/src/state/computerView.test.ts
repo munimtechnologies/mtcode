@@ -1,4 +1,4 @@
-import type { ComputerViewFrameEvent } from "@t3tools/contracts";
+import type { ComputerViewFrameEvent } from "@t3tools/contracts/computerView";
 import { describe, expect, it } from "@effect/vitest";
 
 import { applyComputerViewStreamEvent, EMPTY_COMPUTER_VIEW_STATE } from "./computerView.ts";

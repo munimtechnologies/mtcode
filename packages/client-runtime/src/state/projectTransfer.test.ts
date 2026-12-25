@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  ProjectId,
   PROJECT_TRANSFER_CHUNK_BYTES,
   type ProjectTransferConfiguration,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/projectTransfer";
 import { copyProjectToEnvironment, type ProjectTransferRequest } from "./projectTransfer.ts";
 
 const source = EnvironmentId.make("source");

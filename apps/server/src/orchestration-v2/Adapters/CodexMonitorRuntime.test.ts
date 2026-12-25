@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { MessageId, ProviderDriverKind, ProviderThreadId, ThreadId } from "@t3tools/contracts";
+import { MessageId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type * as CodexSchema from "effect-codex-app-server/schema";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

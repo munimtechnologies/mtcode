@@ -1,9 +1,6 @@
-import type {
-  BackgroundPolicySnapshot,
-  DesktopNotificationEvent,
-  DesktopNotificationSettings,
-  DesktopNotificationTarget,
-} from "@t3tools/contracts";
+import type { BackgroundPolicySnapshot } from "@t3tools/contracts/background";
+import type { DesktopNotificationEvent, DesktopNotificationTarget } from "@t3tools/contracts/ipc";
+import type { DesktopNotificationSettings } from "@t3tools/contracts/settings";
 import {
   notificationEventForAwarenessTransition,
   type AgentAwarenessState,

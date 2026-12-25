@@ -1,4 +1,4 @@
-import { isManagedSettingPath } from "@t3tools/contracts";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { ChevronRightIcon } from "lucide-react";
 

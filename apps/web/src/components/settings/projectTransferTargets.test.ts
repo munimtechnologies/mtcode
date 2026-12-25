@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { projectTransferTargets } from "./projectTransferTargets";
 
 const machine = (id: string, phase = "connected", projectTransfer = true) => ({

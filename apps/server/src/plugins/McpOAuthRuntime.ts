@@ -18,7 +18,7 @@ import * as Layer from "effect/Layer";
 import type {
   PluginMarketplaceHarnessId,
   PluginMarketplaceMcpAuthStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pluginMarketplace";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 

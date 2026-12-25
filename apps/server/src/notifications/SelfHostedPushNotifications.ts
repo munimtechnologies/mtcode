@@ -1,8 +1,6 @@
-import type {
-  OrchestrationV2ThreadShell,
-  SelfHostedPushDeviceRegistration,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { SelfHostedPushDeviceRegistration } from "@t3tools/contracts/environmentHttp";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type { RelayAgentActivityState } from "@t3tools/contracts/relay";
 import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";

@@ -1,4 +1,7 @@
-import type { PluginMarketplaceDetail, PluginMarketplacePlugin } from "@t3tools/contracts";
+import type {
+  PluginMarketplaceDetail,
+  PluginMarketplacePlugin,
+} from "@t3tools/contracts/pluginMarketplace";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("./api", () => ({

@@ -4,7 +4,7 @@ import {
   ComputerHistoryClearScope,
   ComputerHistoryStatusSchema,
   ComputerHistoryTimelineSchema,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerHistory";
 import { DEFAULT_SERVER_SETTINGS, ServerSettings } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

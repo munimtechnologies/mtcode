@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { DESKTOP_MCP_SERVER_NAME } from "@t3tools/contracts";
+import { DESKTOP_MCP_SERVER_NAME } from "@t3tools/contracts/settings";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
