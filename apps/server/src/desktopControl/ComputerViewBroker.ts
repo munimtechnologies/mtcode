@@ -191,7 +191,8 @@ export const make = Effect.gen(function* ComputerViewBrokerMake() {
     client.pending.clear();
     yield* Effect.forEach(
       orphaned,
-      (deferred) => Deferred.succeed(deferred, { errorMessage: "The desktop MCP process stopped." }),
+      (deferred) =>
+        Deferred.succeed(deferred, { errorMessage: "The desktop MCP process stopped." }),
       { discard: true },
     );
   });

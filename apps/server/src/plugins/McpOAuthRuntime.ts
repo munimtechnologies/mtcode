@@ -719,10 +719,7 @@ export const make = Effect.fn("make")(function* (options: McpOAuthRuntimeOptions
                 serverName: session.name,
               });
             }
-            yield* Stream.run(
-              Stream.encodeText(Stream.make(`${callbackUrl}\n`)),
-              child.stdin,
-            ).pipe(
+            yield* Stream.run(Stream.encodeText(Stream.make(`${callbackUrl}\n`)), child.stdin).pipe(
               Effect.mapError(
                 (cause) =>
                   new McpOAuthCallbackRejectedError({
@@ -741,9 +738,7 @@ export const make = Effect.fn("make")(function* (options: McpOAuthRuntimeOptions
           let buffered = "";
           return Stream.runForEach(stream, (chunk) =>
             Effect.gen(function* () {
-              buffered = `${buffered}${decoder.decode(chunk, { stream: true })}`.slice(
-                -64 * 1024,
-              );
+              buffered = `${buffered}${decoder.decode(chunk, { stream: true })}`.slice(-64 * 1024);
               const url = findClaudeMcpAuthorizationUrl(buffered);
               if (!url || (yield* Ref.get(authorizationUrl)) !== null) return;
               yield* Ref.set(authorizationUrl, url);
@@ -897,10 +892,7 @@ export const make = Effect.fn("make")(function* (options: McpOAuthRuntimeOptions
     );
   });
 
-  const start: McpOAuthRuntime["Service"]["start"] = Effect.fn("start")(function* (
-    harness,
-    name,
-  ) {
+  const start: McpOAuthRuntime["Service"]["start"] = Effect.fn("start")(function* (harness, name) {
     if (harness === "cursor") {
       return yield* new McpOAuthUnsupportedHarnessError({
         operation: "start",
@@ -951,29 +943,27 @@ export const make = Effect.fn("make")(function* (options: McpOAuthRuntimeOptions
     return started.value;
   });
 
-  const complete: McpOAuthRuntime["Service"]["complete"] = Effect.fn("complete")(function* (
-    harness,
-    name,
-    callbackUrl,
-  ) {
-    if (harness === "cursor") {
-      return yield* new McpOAuthUnsupportedHarnessError({
-        operation: "complete",
-        harness,
-        serverName: name,
-      });
-    }
-    const session = (yield* Ref.get(activeSessions)).get(sessionKey(harness, name));
-    const submit = session ? yield* Ref.get(session.submitCallback) : null;
-    if (!submit) {
-      return yield* new McpOAuthNoPendingSessionError({
-        operation: "complete",
-        harness,
-        serverName: name,
-      });
-    }
-    yield* submit(callbackUrl);
-  });
+  const complete: McpOAuthRuntime["Service"]["complete"] = Effect.fn("complete")(
+    function* (harness, name, callbackUrl) {
+      if (harness === "cursor") {
+        return yield* new McpOAuthUnsupportedHarnessError({
+          operation: "complete",
+          harness,
+          serverName: name,
+        });
+      }
+      const session = (yield* Ref.get(activeSessions)).get(sessionKey(harness, name));
+      const submit = session ? yield* Ref.get(session.submitCallback) : null;
+      if (!submit) {
+        return yield* new McpOAuthNoPendingSessionError({
+          operation: "complete",
+          harness,
+          serverName: name,
+        });
+      }
+      yield* submit(callbackUrl);
+    },
+  );
 
   const disconnect: McpOAuthRuntime["Service"]["disconnect"] = (harness, name) =>
     sessionLock.withPermits(1)(
