@@ -53,13 +53,14 @@ const builtInThemeModes = [
 describe("clerkAppearance", () => {
   it("shows the app-served MT mark instead of Clerk's dashboard branding", () => {
     expect(clerkAppearance.options).toEqual({
+      shimmer: false,
       socialButtonsPlacement: "top",
       logoImageUrl: "/apple-touch-icon.png",
       logoLinkUrl: "/",
       unsafe_disableDevelopmentModeWarnings: true,
     });
     expect(clerkAppearance.elements).toMatchObject({
-      logoBox: "justify-center",
+      logoBox: "justify-start",
       logoImage: "size-10 rounded-xl",
     });
   });

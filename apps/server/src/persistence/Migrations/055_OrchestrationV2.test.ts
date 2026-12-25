@@ -15,7 +15,7 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         migrationManifest.map(([id]) => id),
-        Array.from({ length: 182 }, (_, index) => index + 1),
+        Array.from({ length: 191 }, (_, index) => index + 1),
       );
     }),
   );
@@ -148,6 +148,15 @@ layer("055_OrchestrationV2", (it) => {
         [180, "DeletedThreadWorktreeIndex"],
         [181, "PullRequestWatchCandidateIndex"],
         [182, "RemoteResultIndex"],
+        [183, "DeletedThreadIndex"],
+        [184, "RunProviderInstanceIndex"],
+        [185, "WorkflowStepThreadIndexes"],
+        [186, "ProviderAutoUpdateReleases"],
+        [187, "ScheduledTaskCreatedFrom"],
+        [188, "ContextHandoffWindowIndex"],
+        [189, "ScopedMessageSearchThreadTriggers"],
+        [190, "RefreshEscapeSearchText"],
+        [191, "WorkflowStepMessage"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
 
@@ -282,6 +291,15 @@ layer("055_OrchestrationV2", (it) => {
         { migration_id: 180, name: "DeletedThreadWorktreeIndex" },
         { migration_id: 181, name: "PullRequestWatchCandidateIndex" },
         { migration_id: 182, name: "RemoteResultIndex" },
+        { migration_id: 183, name: "DeletedThreadIndex" },
+        { migration_id: 184, name: "RunProviderInstanceIndex" },
+        { migration_id: 185, name: "WorkflowStepThreadIndexes" },
+        { migration_id: 186, name: "ProviderAutoUpdateReleases" },
+        { migration_id: 187, name: "ScheduledTaskCreatedFrom" },
+        { migration_id: 188, name: "ContextHandoffWindowIndex" },
+        { migration_id: 189, name: "ScopedMessageSearchThreadTriggers" },
+        { migration_id: 190, name: "RefreshEscapeSearchText" },
+        { migration_id: 191, name: "WorkflowStepMessage" },
       ]);
 
       const tables = yield* sql<{ readonly name: string }>`

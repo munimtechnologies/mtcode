@@ -1412,6 +1412,8 @@ export const make = Effect.gen(function* () {
     if (yield* Ref.get(desktopState.quitting)) return;
     const state = yield* Ref.get(updateStateRef);
     if (state.status !== "available" || state.availableVersion !== version) return;
+    // Laptops still auto-update here, unlike upstream; a metered network waits for a manual download.
+    if (yield* networkCost.isMetered()) return;
     // The update-available event came from a check that just ran; no second check is needed.
     const downloadResult = yield* downloadAvailableUpdate("background");
     yield* logUpdaterInfo("auto-download finished", {

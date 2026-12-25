@@ -1287,9 +1287,9 @@ describe("deriveMessagesTimelineRows", () => {
     const paths = ["/repo/docs/sidebar.png", "/repo/docs/topbar.png"];
 
     expect(viewedImages(false)).toEqual([{ after: "work-live", paths }]);
-    // A settled turn's fold keeps hiding its work, images included, until it is opened.
+    // MT Code keeps pictures in rows of their own, outside a settled turn's fold.
     expect(viewedImages(true)).toEqual([]);
-    expect(viewedImages(true, new Set([runId]))).toEqual([{ after: "work-toggle", paths }]);
+    expect(viewedImages(true, new Set([runId]))).toEqual([]);
   });
 
   it("reuses one activity row for initial thinking and the latest tool", () => {

@@ -154,7 +154,10 @@ export function t3AcpPromptWithInstructions(input: {
 const T3_PROMPT_START = /^<t3_code(?:_orchestration)?_instructions>/;
 const T3_PROMPT_INSTRUCTIONS_ENVELOPE =
   /^<t3_code(?:_orchestration)?_instructions>[\s\S]*?<\/t3_code(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
-const T3_RUNTIME_START = "<runtime_info>In case you're asked: you are running in T3 Code";
+// The app name is the running build's, and a thread can replay text another build wrote.
+const T3_RUNTIME_STARTS = ["MT Code", "T3 Code"].map(
+  (appName) => `<runtime_info>In case you're asked: you are running in ${appName}`,
+);
 const FEEDBACK_LINES = Object.values(AGENT_FEEDBACK_INSTRUCTIONS).filter((line) => line !== "");
 
 /** Skips an optional `open...close` section; indexOf keeps the scan linear. */
@@ -168,12 +171,11 @@ const skipSection = (text: string, open: string, close: string): string | null =
 function isT3RuntimeBlock(text: string): boolean {
   const infoEnd = text.indexOf("</runtime_info>");
   if (infoEnd === -1 || /[\r\n]/.test(text.slice(0, infoEnd))) return false;
-  const rest = skipSection(
-    text.slice(infoEnd + "</runtime_info>".length).trimStart(),
-    "<pull_request_linking>",
-    "</pull_request_linking>",
-  );
-  if (rest === null) return false;
+  let rest: string | null = text.slice(infoEnd + "</runtime_info>".length).trimStart();
+  for (const tag of ["pull_request_linking", "worktree_handoff"]) {
+    rest = skipSection(rest, `<${tag}>`, `</${tag}>`);
+    if (rest === null) return false;
+  }
   const feedback = FEEDBACK_LINES.find((line) => rest.startsWith(line)) ?? "";
   return (
     skipSection(
@@ -191,12 +193,12 @@ export function startsWithT3PromptInstructions(text: string): boolean {
 
 /** The display cut can split the envelope or a trailing runtime block. */
 export function mayContainT3PromptInstructions(text: string): boolean {
-  return T3_PROMPT_START.test(text) || text.includes(T3_RUNTIME_START);
+  return T3_PROMPT_START.test(text) || T3_RUNTIME_STARTS.some((start) => text.includes(start));
 }
 
 /** Where the user's text ends before a trailing runtime block, or -1 when the text ends otherwise. */
 export function t3RuntimeSuffixStart(text: string): number {
-  const start = text.lastIndexOf(T3_RUNTIME_START);
+  const start = Math.max(...T3_RUNTIME_STARTS.map((opening) => text.lastIndexOf(opening)));
   if (start === -1 || !isT3RuntimeBlock(text.slice(start))) return -1;
   return text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length;
 }

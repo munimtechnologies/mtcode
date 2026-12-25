@@ -210,6 +210,7 @@ describe("serializeRenderedMarkdownFragment", () => {
     // The list-marker clone checks endpoints with instanceof; none of these fakes is a list.
     vi.stubGlobal("Text", class {});
     vi.stubGlobal("Element", class {});
+    vi.stubGlobal("HTMLLIElement", class {});
     const ancestor = {
       nodeType: ELEMENT_NODE,
       childNodes: [],
