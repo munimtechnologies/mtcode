@@ -5,6 +5,7 @@
   "settings": {
     "addProjectBaseDirectory": { "value": "", "locked": true },
     "agentFeedback": { "value": { "mode": "off" }, "locked": true },
+    "appIcon": { "value": "local-weather", "locked": true },
     "autoResumeLimitedThreads": { "value": false, "locked": true },
     "autoUpdateProviders": { "value": false, "locked": true },
     "automaticGitFetchInterval": { "value": 30000, "locked": true },
@@ -22,7 +23,22 @@
       "locked": true
     },
     "codexMcpToolApprovals": { "value": [], "locked": true },
+    "computerHistory": {
+      "value": {
+        "enabled": false,
+        "paused": false,
+        "appFilterMode": "exclude",
+        "apps": [],
+        "websiteFilterMode": "exclude",
+        "websites": [],
+        "mirrorToCodex": false
+      },
+      "locked": true
+    },
     "continueThreadsAfterServerUpdate": { "value": true, "locked": true },
+    "createGitHubPullRequestsAsDraft": { "value": true, "locked": true },
+    "customAppIcons": { "value": [], "locked": true },
+    "customSidebarArtworks": { "value": [], "locked": true },
     "defaultAppearance": { "value": "", "locked": true },
     "defaultAppearanceSetAt": { "value": "", "locked": true },
     "defaultAutoPull": { "value": false, "locked": true },
@@ -34,6 +50,10 @@
     "defaultTheme": { "value": "", "locked": true },
     "defaultThemeSetAt": { "value": "", "locked": true },
     "defaultThreadEnvMode": { "value": "worktree", "locked": true },
+    "desktopControl": {
+      "value": { "enabled": false, "agentCursorEnabled": true, "browserControlEnabled": false },
+      "locked": true
+    },
     "deviceHosts": {
       "value": [{ "kind": "ssh", "id": "mac-1", "label": "Mac 1", "target": "ci@mac-1" }],
       "locked": true
@@ -50,6 +70,7 @@
     "enablePreviewTunnel": { "value": false, "locked": true },
     "enableProviderUpdateChecks": { "value": true, "locked": true },
     "environmentIcon": { "value": null, "locked": true },
+    "environmentLabel": { "value": "", "locked": true },
     "environmentName": { "value": "", "locked": true },
     "fallbackModelSelection": { "value": null, "locked": true },
     "fastWorktreeCheckout": { "value": false, "locked": true },
@@ -72,7 +93,9 @@
     "providerHealthRefreshInterval": { "value": 300000, "locked": true },
     "providerInstances": { "value": {}, "locked": true },
     "providerModelPreferences": { "value": null, "locked": true },
+    "providerRuntimeModeDefaults": { "value": {}, "locked": true },
     "pullRequestMergeMethod": { "value": "squash", "locked": true },
+    "pullRequestRankingModelSelection": { "value": null, "locked": true },
     "removeAgentCreditsOnMerge": { "value": false, "locked": true },
     "requireConnectDeviceApproval": { "value": true, "locked": true },
     "responseStreamingMode": { "value": "paragraph", "locked": true },
@@ -80,9 +103,12 @@
     "reviewGuideModelSelection": { "value": null, "locked": true },
     "reviewGuidesEnabled": { "value": false, "locked": true },
     "secretProviders": { "value": {}, "locked": true },
+    "sidebarArtwork": { "value": "local-weather", "locked": true },
     "sidebarAutoSettleAfterDays": { "value": 7, "locked": true },
     "sidebarAutoSettleKeepPullRequests": { "value": false, "locked": true },
     "sidebarAutoSettleOnMerge": { "value": true, "locked": true },
+    "sidebarAutoSettlePinnedThreads": { "value": false, "locked": true },
+    "sidebarAutoSettleScope": { "value": "all", "locked": true },
     "simlockDeviceHosts": { "value": [], "locked": true },
     "simlockDeviceHostsEnabled": { "value": false, "locked": true },
     "snoozeLimitedThreads": { "value": false, "locked": true },
@@ -145,6 +171,7 @@
     "usagePriceOverrides": { "value": {}, "locked": true },
     "workflowSkippedRunsKept": { "value": 500, "locked": true },
     "workflowsEnabled": { "value": false, "locked": true },
+    "worktreeBranchPrefix": { "value": "corp", "locked": true },
     "worktreeCleanup": { "value": { "mode": "off" }, "locked": true },
     "worktreeSubmodules": { "value": "recursive", "locked": true },
     "worktreesDirectory": { "value": "", "locked": true }
