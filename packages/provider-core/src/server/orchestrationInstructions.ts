@@ -151,7 +151,8 @@ export function t3AcpPromptWithInstructions(input: {
 const T3_PROMPT_START = /^<t3_code(?:_orchestration)?_instructions>/;
 const T3_PROMPT_INSTRUCTIONS_ENVELOPE =
   /^<t3_code(?:_orchestration)?_instructions>[\s\S]*?<\/t3_code(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
-const T3_RUNTIME_START = "<runtime_info>In case you're asked: you are running in T3 Code";
+// Stops before the app name: this build sends its own, and older threads hold "T3 Code".
+const T3_RUNTIME_START = "<runtime_info>In case you're asked: you are running in ";
 const FEEDBACK_LINES = Object.values(AGENT_FEEDBACK_INSTRUCTIONS).filter((line) => line !== "");
 
 /** Skips an optional `open...close` section; indexOf keeps the scan linear. */
@@ -165,11 +166,13 @@ const skipSection = (text: string, open: string, close: string): string | null =
 function isT3RuntimeBlock(text: string): boolean {
   const infoEnd = text.indexOf("</runtime_info>");
   if (infoEnd === -1 || /[\r\n]/.test(text.slice(0, infoEnd))) return false;
-  const rest = skipSection(
+  const linked = skipSection(
     text.slice(infoEnd + "</runtime_info>".length).trimStart(),
     "<pull_request_linking>",
     "</pull_request_linking>",
   );
+  if (linked === null) return false;
+  const rest = skipSection(linked, "<worktree_handoff>", "</worktree_handoff>");
   if (rest === null) return false;
   const feedback = FEEDBACK_LINES.find((line) => rest.startsWith(line)) ?? "";
   return (
