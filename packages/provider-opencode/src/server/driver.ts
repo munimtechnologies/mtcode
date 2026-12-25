@@ -697,8 +697,10 @@ export const OpenCodeDriver: ProviderDriver<
                         checkedAt: subscriptions.checkedAt,
                         windows: [...usageLimits.windows, ...subscriptions.windows],
                       })
-                    : // A failed Go read stays visible so periodic usage recovery retries it.
+                    : // A failed Go read stays visible so periodic usage recovery retries it, and so
+                      // does a Go read that waits for the user to allow usage access.
                       usageLimits.windows.length > 0 ||
+                        usageLimits.needsUsageAccess === true ||
                         usageLimits.unavailable?.reason === "probeFailed"
                       ? usageLimits
                       : subscriptions,
