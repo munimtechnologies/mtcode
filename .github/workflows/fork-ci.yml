@@ -22,7 +22,7 @@ jobs:
   check:
     if: github.repository != 'pingdotgg/t3code'
     name: Format, lint and types
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -38,7 +38,7 @@ jobs:
   packages:
     if: github.repository != 'pingdotgg/t3code'
     name: Package tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -57,7 +57,7 @@ jobs:
   web:
     if: github.repository != 'pingdotgg/t3code'
     name: Web tests ${{ matrix.shard }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -79,7 +79,7 @@ jobs:
   server:
     if: github.repository != 'pingdotgg/t3code'
     name: Server tests ${{ matrix.shard }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
