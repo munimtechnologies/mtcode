@@ -9,6 +9,7 @@ import {
   t3OrchestrationPrompt,
   t3OrchestrationSystemPrompt,
 } from "./orchestrationInstructions.ts";
+import { resolveAppDisplayName } from "./appDisplayName.ts";
 import { buildRuntimeInstructions } from "./runtimeInstructions.ts";
 
 describe("T3 device instructions", () => {
@@ -169,6 +170,13 @@ describe("T3 device instructions", () => {
     });
     assert.equal(stripT3PromptInstructions(`Continue.${fullRuntimeBlock}`), "Continue.");
     assert.equal(stripT3PromptInstructions(`Continue.\n${fullRuntimeBlock}`), "Continue.");
+    // Threads from before the rename carry the upstream name.
+    assert.equal(
+      stripT3PromptInstructions(
+        `Continue.\n${fullRuntimeBlock.replaceAll(resolveAppDisplayName(), "T3 Code")}`,
+      ),
+      "Continue.",
+    );
     const quotedRuntimeBlock = `${fullRuntimeBlock}\nWhy is this in my prompt?`;
     assert.equal(stripT3PromptInstructions(quotedRuntimeBlock), quotedRuntimeBlock);
     const quotedWithFeedback = `Please explain this output: ${buildRuntimeInstructions({

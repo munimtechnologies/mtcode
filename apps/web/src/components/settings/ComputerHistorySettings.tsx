@@ -541,16 +541,13 @@ export function ComputerHistorySettings() {
                 const scope = pendingClearScope;
                 setPendingClearScope(null);
                 if (!scope) return;
-                void (async () => {
-                  setBusy(true);
-                  try {
-                    const timeline = await window.desktopBridge?.clearComputerHistory?.(scope);
-                    if (timeline) setItems([...timeline.items]);
-                    await refresh();
-                  } finally {
-                    setBusy(false);
-                  }
-                })();
+                const clear = async () => {
+                  const timeline = await window.desktopBridge?.clearComputerHistory?.(scope);
+                  if (timeline) setItems([...timeline.items]);
+                  await refresh();
+                };
+                setBusy(true);
+                void clear().finally(() => setBusy(false));
               }}
             >
               Clear

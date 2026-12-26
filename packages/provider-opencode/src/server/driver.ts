@@ -40,7 +40,10 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { loadOpenCodeUsageLimits } from "./subscriptionUsageLimits.ts";
-import { makeUsageLimits } from "@t3tools/provider-core/server/usageLimits";
+import {
+  makeUnavailableUsageLimits,
+  makeUsageLimits,
+} from "@t3tools/provider-core/server/usageLimits";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
 import { withUsageAccess, workspaceUsage } from "@t3tools/provider-core/server/usageLimits";
 import { readOpenCodeGoUsageLimits } from "./usageLimits.ts";
@@ -642,14 +645,13 @@ export const OpenCodeDriver: ProviderDriver<
       // Each inner stage (version probe, server startup/verify, usage HTTP reads) bounds itself,
       // so cold starts and T3CODE_OPENCODE_PROBE_TIMEOUT_MS overrides are not cut off at 10s.
       Effect.catch(() =>
-        Effect.map(DateTime.now, (now) => ({
-          checkedAt: DateTime.formatIso(now),
-          windows: [],
-          unavailable: {
-            reason: "probeFailed" as const,
+        Effect.map(DateTime.now, (now) =>
+          makeUnavailableUsageLimits({
+            checkedAt: DateTime.formatIso(now),
+            reason: "probeFailed",
             message: "OpenCode could not read workspace usage.",
-          },
-        })),
+          }),
+        ),
       ),
     );
     const checkProvider = Effect.all(
@@ -697,8 +699,10 @@ export const OpenCodeDriver: ProviderDriver<
                         checkedAt: subscriptions.checkedAt,
                         windows: [...usageLimits.windows, ...subscriptions.windows],
                       })
-                    : // A failed Go read stays visible so periodic usage recovery retries it.
+                    : // A failed Go read stays visible so periodic usage recovery retries it, and so
+                      // does a Go read that waits for the user to allow usage access.
                       usageLimits.windows.length > 0 ||
+                        usageLimits.needsUsageAccess === true ||
                         usageLimits.unavailable?.reason === "probeFailed"
                       ? usageLimits
                       : subscriptions,

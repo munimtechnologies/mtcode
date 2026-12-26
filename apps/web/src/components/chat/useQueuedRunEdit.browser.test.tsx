@@ -63,6 +63,10 @@ vi.mock("../../state/use-atom-command", () => ({
 
 vi.mock("../../hooks/useSettings", () => ({
   useEnvironmentIdentificationMode: () => "none",
+  // MT Code's send button draws the chosen sidebar artwork.
+  usePrimarySettings: <T,>(
+    select: (settings: { sidebarArtwork: string; customSidebarArtworks: never[] }) => T,
+  ) => select({ sidebarArtwork: "none", customSidebarArtworks: [] }),
 }));
 
 const runsKey = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.threadId}`;

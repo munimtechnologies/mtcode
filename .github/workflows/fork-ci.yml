@@ -1,0 +1,164 @@
+name: Fork CI
+
+# CI for this fork on GitHub's own runners, which are free for a public
+# repository. The upstream ci.yml asks for Blacksmith runners this fork does not
+# have, so its jobs waited for days and were cancelled without running anything.
+# This is a separate file so that merging upstream never conflicts with it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.repository != 'pingdotgg/t3code'
+    name: Format and types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+      - run: vpr fmt:check
+      # Each step runs even when the one before it fails, so one run shows everything.
+      - name: Types
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          vp run --filter @t3tools/marketing typecheck || status=1
+          vp exec effect-tsgo vp check --no-fmt --no-lint || status=1
+          exit "$status"
+
+  # Full lint is NOT enforced yet. The fork gathered a backlog of lint errors while it had no CI,
+  # so a pull request only has to keep clean files clean and add no errors to the others. The last
+  # step counts what is left; once it reaches zero, `vpr check` can replace both of these jobs.
+  lint:
+    if: github.repository != 'pingdotgg/t3code'
+    name: Lint changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # The merge commit and its first parent, which is the base branch.
+          fetch-depth: 2
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+      - name: Lint the files this pull request changes
+        if: github.event_name == 'pull_request'
+        run: vp exec node scripts/lint-changed.ts HEAD^1
+      - name: Count the lint backlog (never fails the job)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: vp exec node scripts/lint-changed.ts --backlog
+
+  packages:
+    if: github.repository != 'pingdotgg/t3code'
+    name: Package tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+      - name: Install browser secret helper build libraries
+        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev pkg-config
+      - run: vp run --filter @t3tools/desktop ensure:electron
+      # `vp run` kills every other task at the first failure and has no option to keep going, so
+      # this runs the suites one at a time and fails at the end with the list of failed ones.
+      - name: Run every suite
+        shell: bash
+        run: |
+          failed=()
+          passed=0
+          for manifest in $(git ls-files ':(glob)apps/*/package.json' ':(glob)apps/mobile-nitro/Modules/*/package.json' ':(glob)infra/*/package.json' ':(glob)packages/*/package.json' evals/package.json oxlint-plugin-t3code/package.json scripts/package.json); do
+            name="$(jq -r .name "$manifest")"
+            # The jobs below shard these two.
+            if [[ "$name" == t3 || "$name" == @t3tools/web ]]; then continue; fi
+            echo "::group::$name"
+            if vp run --filter "$name" test 2>&1 | tee "$RUNNER_TEMP/suite.log"; then
+              passed=$((passed + 1))
+              result=passed
+            elif grep -q 'Task "test" not found' "$RUNNER_TEMP/suite.log"; then
+              result="has no tests"
+            else
+              failed+=("$name")
+              result=FAILED
+            fi
+            echo "::endgroup::"
+            echo "$name $result"
+          done
+          echo "$passed suites passed, ${#failed[@]} failed"
+          if ((passed == 0)); then echo "::error::No suite ran"; exit 1; fi
+          if ((${#failed[@]} > 0)); then
+            printf '::error::Tests failed in %s\n' "${failed[@]}"
+            exit 1
+          fi
+
+  web:
+    if: github.repository != 'pingdotgg/t3code'
+    name: Web tests ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+      - name: Install Chromium
+        run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
+      - run: vp run --filter @t3tools/web test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+  server:
+    if: github.repository != 'pingdotgg/t3code'
+    name: Server tests ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+      - name: Install Chromium
+        run: node apps/server/node_modules/playwright-core/cli.js install --with-deps --only-shell chromium
+      # Not upstream's `test:cached`: it stops at the first failing file, and its cache is private.
+      - run: vp run --filter t3 test --shard ${{ matrix.shard }}/${{ strategy.job-total }}

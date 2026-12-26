@@ -88,6 +88,7 @@ vi.mock("../../../state/session", () => ({ environmentSession: {} }));
 vi.mock("../../../state/presentation", () => ({ useEnvironmentPresentation: () => ({}) }));
 vi.mock("../../../state/pull-requests", () => ({ composerPullRequests: {} }));
 vi.mock("../../../state/projects", () => ({ projectEnvironment: {} }));
+vi.mock("../../../state/server", () => ({ serverEnvironment: {} }));
 vi.mock("../../../state/orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("../../../state/threads", () => ({ olderSettledThreads: {}, threadFamilies: {} }));
 vi.mock("../../../state/vcs", () => ({

@@ -3,6 +3,35 @@ import { locateDevice } from "../../artwork/deviceLocation";
 import { setSkyLocation, useLocalSky, type SkyLocation } from "../../artwork/localSky";
 import { Button } from "../ui/button";
 
+async function searchCities(name: string, signal: AbortSignal): Promise<SkyLocation[]> {
+  const response = await fetch(
+    `https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name, count: "5", language: "en", format: "json" })}`,
+    { signal, credentials: "omit", referrerPolicy: "no-referrer" },
+  );
+  if (!response.ok) throw new Error("Search unavailable");
+  const data = (await response.json()) as {
+    results?: {
+      latitude: number;
+      longitude: number;
+      name: string;
+      admin1?: string;
+      country?: string;
+    }[];
+  };
+  return (data.results ?? [])
+    .filter(
+      (place) =>
+        Number.isFinite(place.latitude) &&
+        Number.isFinite(place.longitude) &&
+        typeof place.name === "string",
+    )
+    .map((place) => ({
+      latitude: place.latitude,
+      longitude: place.longitude,
+      name: [place.name, place.admin1, place.country].filter(Boolean).join(", "),
+    }));
+}
+
 export function LocalSkySettings() {
   const sky = useLocalSky(true);
   const [city, setCity] = useState("");
@@ -29,41 +58,16 @@ export function LocalSkySettings() {
     setMessage(null);
     setResults([]);
     try {
-      const response = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: city.trim(), count: "5", language: "en", format: "json" })}`,
-        { signal: controller.signal, credentials: "omit", referrerPolicy: "no-referrer" },
-      );
-      if (!response.ok) throw new Error("Search unavailable");
-      const data = (await response.json()) as {
-        results?: {
-          latitude: number;
-          longitude: number;
-          name: string;
-          admin1?: string;
-          country?: string;
-        }[];
-      };
-      if (!mounted.current) return;
-      const places = (data.results ?? [])
-        .filter(
-          (place) =>
-            Number.isFinite(place.latitude) &&
-            Number.isFinite(place.longitude) &&
-            typeof place.name === "string",
-        )
-        .map((place) => ({
-          latitude: place.latitude,
-          longitude: place.longitude,
-          name: [place.name, place.admin1, place.country].filter(Boolean).join(", "),
-        }));
-      setResults(places);
-      if (!places.length) setMessage("No cities found. Try a nearby city.");
+      const places = await searchCities(city.trim(), controller.signal);
+      if (mounted.current) {
+        setResults(places);
+        if (!places.length) setMessage("No cities found. Try a nearby city.");
+      }
     } catch {
       if (mounted.current) setMessage("City search is unavailable. Try again shortly.");
-    } finally {
-      clearTimeout(timeout);
-      if (mounted.current) setBusy(false);
     }
+    clearTimeout(timeout);
+    if (mounted.current) setBusy(false);
   };
 
   const locate = async () => {

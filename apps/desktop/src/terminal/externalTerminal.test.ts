@@ -44,7 +44,8 @@ describe("external terminal launch", () => {
       ["-c", `capture() { printf '%s' "$2"; }; ${launch.args[5]!.replace("/bin/sh", "capture")}`],
       { encoding: "utf8" },
     );
-    const command = `cd() { printf '%s' "$1"; }; exec() { :; }; ${inner}`;
+    // `exec` is a special builtin that dash will not redefine, so the login shell becomes a no-op.
+    const command = `cd() { printf '%s' "$1"; }; SHELL=true; ${inner}`;
     expect(NodeChildProcess.execFileSync("/bin/sh", ["-c", command], { encoding: "utf8" })).toBe(
       cwd,
     );

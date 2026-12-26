@@ -21,9 +21,11 @@ import {
   type MuseSdkHost,
   type MuseSdkHostOptions,
 } from "@t3tools/provider-muse/testing";
+import { resolveAppDisplayName } from "@t3tools/provider-core/server/appDisplayName";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import type { OrchestratorV2ProviderReplayHarness } from "../../../testkit/ProviderReplayHarness.ts";
 import { materializeReplayTranscriptWorkspace } from "@t3tools/provider-testing/replayTranscript";
 import { makeMuseAdapter } from "@t3tools/provider-muse/server";
@@ -434,6 +436,30 @@ export function layer(input: {
   );
 }
 
+/**
+ * Recordings hold upstream's runtime notes. This build names itself in them and sends its own
+ * linking rules, so both change here; the model and effort stay as recorded.
+ */
+function withCurrentRuntimeNotes(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value.startsWith("<runtime_info>")
+      ? value
+          .replace(/^<runtime_info>.*?<\/runtime_info>/su, (info) =>
+            info.replaceAll("T3 Code", resolveAppDisplayName()),
+          )
+          .replace(
+            /<pull_request_linking>.*<\/pull_request_linking>/su,
+            () => PULL_REQUEST_LINKING_INSTRUCTIONS,
+          )
+      : value;
+  }
+  if (Array.isArray(value)) return value.map(withCurrentRuntimeNotes);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [key, withCurrentRuntimeNotes(entry)]),
+  );
+}
+
 /** Uses canonical workspace paths, with turn/start in museWorkspaceRoot form (verbatim on Windows). */
 export const materializeMuseReplayWorkspace = Effect.fn("materializeMuseReplayWorkspace")(
   function* (transcript: ProviderReplayTranscript, workspace: string) {
@@ -448,13 +474,17 @@ export const materializeMuseReplayWorkspace = Effect.fn("materializeMuseReplayWo
     );
     return {
       ...plain,
-      entries: plain.entries.map((entry, index) =>
-        entry.type === "expect_outbound" &&
-        isRecord(entry.frame) &&
-        entry.frame.method === "turn/start"
-          ? turnStarts.entries[index]!
-          : entry,
-      ),
+      entries: plain.entries.map((plainEntry, index) => {
+        const entry =
+          plainEntry.type === "expect_outbound" &&
+          isRecord(plainEntry.frame) &&
+          plainEntry.frame.method === "turn/start"
+            ? turnStarts.entries[index]!
+            : plainEntry;
+        return entry.type === "runtime_exit"
+          ? entry
+          : { ...entry, frame: withCurrentRuntimeNotes(entry.frame) };
+      }),
     };
   },
 );

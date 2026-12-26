@@ -118,10 +118,9 @@ export function ProjectTransferDialog({
             ? "That destination folder already exists. Choose a new folder and try again."
             : message,
       );
-    } finally {
-      controller.current = null;
-      setProgress(null);
     }
+    controller.current = null;
+    setProgress(null);
   }
 
   return (

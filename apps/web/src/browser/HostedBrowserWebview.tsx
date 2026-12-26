@@ -2,7 +2,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { DesktopPreviewColorScheme } from "@t3tools/contracts/ipc";
 import type { PreviewViewportSetting } from "@t3tools/contracts/preview";
 import { useShallow } from "zustand/react/shallow";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { guestRequests, previewBridge } from "~/components/preview/previewBridge";
 import { applyPreviewGuestViewport } from "~/components/preview/previewGuestViewport";
@@ -125,8 +125,7 @@ export function HostedBrowserWebview(props: {
   const hasWebContents = desktopTabState?.hasWebContents === true;
   // The server sizes the page of a tab it drives, so only local tabs get the
   // guest viewport override below.
-  const serverDrivenRef = useRef(serverDriven);
-  serverDrivenRef.current = serverDriven;
+  const isServerDriven = useEffectEvent(() => serverDriven);
 
   const serverColorScheme = serverRendering?.colorScheme;
   const serverZoomFactor = serverRendering?.zoomFactor;
@@ -196,7 +195,7 @@ export function HostedBrowserWebview(props: {
             withDesktopTab(runtimeTabId, () => bridge.setShown(runtimeTabId, reportedShown()));
             if (disposed || webviewRef.current !== webview) return;
             const setViewport = previewBridge?.setViewport;
-            if (setViewport && !serverDrivenRef.current) {
+            if (setViewport && !isServerDriven()) {
               await applyPreviewGuestViewport(
                 setViewport,
                 runtimeTabId,
@@ -329,7 +328,11 @@ export function HostedBrowserWebview(props: {
     aspectRatio: lockedAspectRatio,
   });
   const guestViewportKey = browserViewportSettingKey(effectiveViewport);
-  guestViewportRef.current = effectiveViewport;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the drawn viewport to the guest registration above, which runs outside render; a layout effect, so it is set before that effect reads it
+  useLayoutEffect(() => {
+    guestViewportRef.current = effectiveViewport;
+  }, [effectiveViewport]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the viewport to the desktop guest page through the desktop bridge
   useEffect(() => {
     const setViewport = previewBridge?.setViewport;
     if (!setViewport || !hasWebContents || serverDriven) return;

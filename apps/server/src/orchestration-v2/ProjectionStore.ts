@@ -107,6 +107,7 @@ import {
 } from "./modelSwitch.ts";
 import {
   createOrchestrationV2TurnItemVisibility,
+  INTERRUPTED_RUN_CONTINUATION_MESSAGE_ID_RANGE,
   isOrchestrationV2HiddenContinuationMessage,
   withPreviousProviderTurnUsage,
 } from "@t3tools/shared/orchestrationV2Timeline";
@@ -11320,16 +11321,19 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       );
       type HiddenCandidate = {
         turn_item_id: string;
-        run_id: string;
+        run_id: string | null;
         node_id: string | null;
         type: OrchestrationV2TurnItem["type"];
         ordinal: number;
         input_intent: NonNullable<TimelineIndexItem["inputIntent"]> | null;
+        message_id: string | null;
       };
       const candidateColumns = sql`item.turn_item_id, item.run_id, item.node_id, item.type,
         item.ordinal, CASE WHEN item.type = 'user_message'
-          THEN json_extract(item.payload_json, '$.inputIntent') END AS input_intent`;
-      const [rolledBackRows, conversationRows] = yield* Effect.all([
+          THEN json_extract(item.payload_json, '$.inputIntent') END AS input_intent,
+        CASE WHEN item.type = 'user_message'
+          THEN json_extract(item.payload_json, '$.messageId') END AS message_id`;
+      const [rolledBackRows, conversationRows, continuationRows] = yield* Effect.all([
         rolledBack.length === 0
           ? Effect.succeed([])
           : sql<HiddenCandidate>`
@@ -11354,14 +11358,32 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 INDEXED BY orchestration_v2_projection_turn_items_thread_type_idx
               WHERE item.thread_id = ${threadId} AND item.type = 'run_interrupt_result'
                 AND item.run_id IN (SELECT value FROM json_each(${encodeIdList(steered)}))`,
+        // MT Code hides the one-tap Continue message whatever its run's status. Migration 94's
+        // index holds only this exact type list and json_valid term.
+        sql<HiddenCandidate>`
+          SELECT ${candidateColumns}
+          FROM orchestration_v2_projection_turn_items AS item
+            INDEXED BY orchestration_v2_projection_turn_items_message_ordinal_idx
+          WHERE item.thread_id = ${threadId}
+            AND item.type IN ('user_message', 'assistant_message') AND json_valid(item.payload_json)
+            AND json_extract(item.payload_json, '$.messageId') >= ${INTERRUPTED_RUN_CONTINUATION_MESSAGE_ID_RANGE.from}
+            AND json_extract(item.payload_json, '$.messageId') < ${INTERRUPTED_RUN_CONTINUATION_MESSAGE_ID_RANGE.before}`,
       ]);
-      const hidden = [...rolledBackRows, ...conversationRows].filter(
+      // Counts subtract these rows, so one that two queries found must count once.
+      const candidates = new Map(
+        [...rolledBackRows, ...conversationRows, ...continuationRows].map((row) => [
+          row.turn_item_id,
+          row,
+        ]),
+      );
+      const hidden = [...candidates.values()].filter(
         (row) =>
           !isVisible({
             type: row.type,
-            runId: RunId.make(row.run_id),
+            runId: row.run_id === null ? null : RunId.make(row.run_id),
             nodeId: row.node_id === null ? null : NodeId.make(row.node_id),
             ...(row.input_intent === null ? {} : { inputIntent: row.input_intent }),
+            ...(row.message_id === null ? {} : { messageId: MessageId.make(row.message_id) }),
           }),
       );
       /** Counts the visible rows that sort before the given ordinal and item id. */
@@ -12926,7 +12948,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         decodeTurnItemPayload,
         threadId,
       )([{ payload_json: row.payload_json }]);
-      return item === undefined ? undefined : { item, hasEarlier: row.has_earlier === 1 };
+      // A continued turn has no prompt of its own to show.
+      return item === undefined || isOrchestrationV2HiddenContinuationMessage(item)
+        ? undefined
+        : { item, hasEarlier: row.has_earlier === 1 };
     });
 
     const getThreadSnapshotWindow: ProjectionStoreV2Shape["getThreadSnapshotWindow"] = (

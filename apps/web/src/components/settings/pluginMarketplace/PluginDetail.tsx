@@ -351,9 +351,8 @@ function McpAuthentication({ plugin }: { readonly plugin: PluginMarketplaceDetai
     } catch (error) {
       if (requestGeneration.current !== generation) return;
       setLoadError(pluginMarketplaceErrorMessage(error));
-    } finally {
-      if (requestGeneration.current === generation) setLoadingAuth(false);
     }
+    if (requestGeneration.current === generation) setLoadingAuth(false);
   }, [hasInstalledMcp, plugin.id]);
 
   useEffect(() => {

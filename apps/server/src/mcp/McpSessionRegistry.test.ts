@@ -213,7 +213,8 @@ it.effect("preserves the explicitly granted toolkit capabilities", () =>
     const resolved = yield* registry.resolve(
       issued.config.authorizationHeader.replace(/^Bearer\s+/, ""),
     );
-    const expected = ["orchestration", "worktree", "pull-requests", "monitor"];
+    // Every session gets the first four; "monitor" is the one granted here.
+    const expected = ["orchestration", "worktree", "pull-requests", "issues", "monitor"];
     expect(Array.from(resolved!.capabilities)).toEqual(expected);
     expect(Array.from(issued.config.capabilities ?? [])).toEqual(expected);
   }),

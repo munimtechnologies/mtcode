@@ -50,6 +50,7 @@ const MOUSE_ENCODER_OPT = {
 
 const FORMATTER_OPT = {
   unwrap: 2,
+  trim: 3,
   selection: 4,
 } as const;
 
@@ -1265,28 +1266,22 @@ export class GhosttyTerminalCore {
 
   private formatScreenPlainText(): string {
     const runtime = this.runtime;
-    const optionsLayout = runtime.layout("GhosttyFormatterTerminalOptions");
-    const extraLayout = runtime.layout("GhosttyFormatterTerminalExtra");
-    const screenLayout = runtime.layout("GhosttyFormatterScreenExtra");
-    const options = runtime.alloc(optionsLayout.size);
     const formatterSlot = runtime.allocOpaque();
-    const written = runtime.call("ghostty_wasm_alloc_usize");
+    const written = runtime.alloc(USIZE_BYTES);
     let formatter = 0;
     try {
-      runtime.setField(options, "GhosttyFormatterTerminalOptions", "size", optionsLayout.size);
-      runtime.setField(options, "GhosttyFormatterTerminalOptions", "emit", 0);
-      runtime.setField(options, "GhosttyFormatterTerminalOptions", "unwrap", 0);
-      runtime.setField(options, "GhosttyFormatterTerminalOptions", "trim", 0);
-      const extraOffset = optionsLayout.fields.extra!.offset;
-      runtime.view(options + extraOffset, extraLayout.size).setUint32(0, extraLayout.size, true);
-      runtime
-        .view(options + extraOffset + extraLayout.fields.screen!.offset, screenLayout.size)
-        .setUint32(0, screenLayout.size, true);
       this.assertSuccess(
         "ghostty_formatter_terminal_new",
-        runtime.call("ghostty_formatter_terminal_new", 0, formatterSlot, this.terminal, options),
+        runtime.call("ghostty_formatter_terminal_new", 0, formatterSlot, this.terminal),
       );
       formatter = runtime.readPointer(formatterSlot);
+      // A new formatter emits plain text, one line per screen row. Only trimming has to go:
+      // match offsets must line up with the cells on screen.
+      runtime.bytes(this.scratch, 1)[0] = 0;
+      this.assertSuccess(
+        "ghostty_formatter_set",
+        runtime.call("ghostty_formatter_set", formatter, FORMATTER_OPT.trim, this.scratch),
+      );
       return decoder.decode(
         this.encodeOutput(written, (output, outputSize) =>
           runtime.call("ghostty_formatter_format_buf", formatter, output, outputSize, written),
@@ -1294,11 +1289,11 @@ export class GhosttyTerminalCore {
       );
     } finally {
       if (formatter !== 0) runtime.call("ghostty_formatter_free", formatter);
-      runtime.call("ghostty_wasm_free_usize", written);
+      runtime.free(written, USIZE_BYTES);
       runtime.freeOpaque(formatterSlot);
-      runtime.free(options, optionsLayout.size);
     }
   }
+
   private readRowWrapFlags(totalRows: number): boolean[] {
     const runtime = this.runtime;
     const pointLayout = runtime.layout("GhosttyPoint");
@@ -1313,7 +1308,6 @@ export class GhosttyTerminalCore {
       for (let index = 0; index < totalRows; index += 1) {
         runtime.view(point + pointValue.offset, pointValue.size).setUint16(0, 0, true);
         runtime.view(point + pointValue.offset, pointValue.size).setUint32(4, index, true);
-        runtime.setField(gridReference, "GhosttyGridRef", "size", gridReferenceLayout.size);
         const rowAvailable =
           runtime.call("ghostty_terminal_grid_ref", this.terminal, point, gridReference) ===
             GHOSTTY_SUCCESS &&

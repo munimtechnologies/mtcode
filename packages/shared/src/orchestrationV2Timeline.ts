@@ -49,6 +49,12 @@ export function isInterruptedRunContinuationMessageId(messageId: string): boolea
   return messageId.startsWith(INTERRUPTED_RUN_CONTINUATION_MESSAGE_PREFIX);
 }
 
+/** The id range of every Continue message, half open, for a lookup on an index of message ids. */
+export const INTERRUPTED_RUN_CONTINUATION_MESSAGE_ID_RANGE = {
+  from: INTERRUPTED_RUN_CONTINUATION_MESSAGE_PREFIX,
+  before: INTERRUPTED_RUN_CONTINUATION_MESSAGE_PREFIX.replace(/:$/, ";"),
+} as const;
+
 /** Hidden everywhere a timeline is shown, including history a fork inherits. */
 export function isOrchestrationV2HiddenContinuationMessage(item: TimelineTurnItem): boolean {
   return (
