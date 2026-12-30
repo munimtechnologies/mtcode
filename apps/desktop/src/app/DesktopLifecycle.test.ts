@@ -17,16 +17,7 @@ import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopLifecycle from "./DesktopLifecycle.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as DesktopState from "./DesktopState.ts";
-import * as DesktopTray from "./DesktopTray.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
-
-function layerDesktopTray(isAvailable = true) {
-  return Layer.succeed(DesktopTray.DesktopTray, {
-    configure: Effect.void,
-    isAvailable: Effect.succeed(isAvailable),
-    destroy: Effect.void,
-  } satisfies DesktopTray.DesktopTray["Service"]);
-}
 
 function layerElectronApp(
   appListeners: Map<string, (...args: readonly unknown[]) => void>,
@@ -143,7 +134,6 @@ describe("DesktopLifecycle", () => {
           ),
         ),
         Layer.provideMerge(layerDesktopWindow()),
-        Layer.provideMerge(layerDesktopTray()),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),
@@ -179,9 +169,9 @@ describe("DesktopLifecycle", () => {
     },
   );
 
-  it.effect("does not quit on window-all-closed on win32 (with tray) or darwin", () =>
+  it.effect("does not quit on window-all-closed on darwin", () =>
     Effect.gen(function* () {
-      for (const platform of ["win32", "darwin"] as const) {
+      for (const platform of ["darwin"] as const) {
         const appListeners = new Map<string, (...args: readonly unknown[]) => void>();
         let quitCalled = false;
         const quit = Effect.sync(() => {
@@ -198,7 +188,6 @@ describe("DesktopLifecycle", () => {
           Layer.provideMerge(layerElectronTheme),
           Layer.provideMerge(layerElectronWindow()),
           Layer.provideMerge(layerDesktopWindow()),
-          Layer.provideMerge(layerDesktopTray(true)),
           Layer.provideMerge(layerEnvironment),
           Layer.provideMerge(DesktopShutdown.layer),
           Layer.provideMerge(DesktopState.layer),
@@ -219,7 +208,7 @@ describe("DesktopLifecycle", () => {
     }),
   );
 
-  it.effect("quits on window-all-closed on win32 when tray is unavailable", () =>
+  it.effect("quits on window-all-closed on win32", () =>
     Effect.gen(function* () {
       const appListeners = new Map<string, (...args: readonly unknown[]) => void>();
       let quitCalled = false;
@@ -237,7 +226,6 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerElectronTheme),
         Layer.provideMerge(layerElectronWindow()),
         Layer.provideMerge(layerDesktopWindow()),
-        Layer.provideMerge(layerDesktopTray(false)),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),
@@ -251,7 +239,7 @@ describe("DesktopLifecycle", () => {
           appListeners.get("window-all-closed")?.();
           yield* Effect.yieldNow;
 
-          assert.isTrue(quitCalled, "expected quit to be called on win32 when tray unavailable");
+          assert.isTrue(quitCalled, "expected quit to be called on win32");
         }),
       ).pipe(Effect.provide(layer));
     }),
@@ -276,7 +264,6 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerElectronTheme),
         Layer.provideMerge(layerElectronWindow()),
         Layer.provideMerge(layerDesktopWindow()),
-        Layer.provideMerge(layerDesktopTray()),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),
@@ -335,7 +322,6 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerElectronTheme),
         Layer.provideMerge(layerElectronWindow(destroyAll)),
         Layer.provideMerge(layerDesktopWindow({ flushMainWindowBounds })),
-        Layer.provideMerge(layerDesktopTray()),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(layerDesktopShutdown),
         Layer.provideMerge(DesktopState.layer),
@@ -386,7 +372,6 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerElectronTheme),
         Layer.provideMerge(layerElectronWindow()),
         Layer.provideMerge(layerDesktopWindow()),
-        Layer.provideMerge(layerDesktopTray()),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),
@@ -429,7 +414,6 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerElectronTheme),
         Layer.provideMerge(layerElectronWindow()),
         Layer.provideMerge(layerDesktopWindow()),
-        Layer.provideMerge(layerDesktopTray()),
         Layer.provideMerge(layerEnvironment),
         // Nothing marks this shutdown complete, so it stays pending.
         Layer.provideMerge(DesktopShutdown.layer),
@@ -483,7 +467,6 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerElectronTheme),
         Layer.provideMerge(layerElectronWindow()),
         Layer.provideMerge(layerDesktopWindow({ activate })),
-        Layer.provideMerge(layerDesktopTray()),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),

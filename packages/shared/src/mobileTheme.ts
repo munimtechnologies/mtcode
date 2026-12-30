@@ -584,6 +584,7 @@ export function createMobileThemeVariables(
     "--color-separator": withAlpha(c.border, 0.55),
     "--color-subtle": c.muted,
     "--color-subtle-strong": c.secondary,
+    "--color-icon-tile": iconTileColor(groupedCard, c.secondary),
     "--color-inline-skill-background": c.accentSurface,
     "--color-inline-skill-border": withAlpha(c.accent, 0.42),
     "--color-inline-skill-foreground": c.accentSurfaceForeground,
@@ -723,4 +724,9 @@ export function getMobileThemePreviewColors(
     accent: themeColorToNativeColor(colors.accent),
     messageAction: themeColorToNativeColor(colors.messageAction),
   };
+}
+
+/** The tile behind a row's icon. In tinted themes the fills are close to the card's own color. */
+export function iconTileColor(card: string, fill: string): string {
+  return themeColorWithContrast(flattenThemeColor(fill, card), card, 1.3);
 }

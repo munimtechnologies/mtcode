@@ -2,7 +2,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { type ComponentProps, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 
 import { act, render } from "../../../test/render";
@@ -62,8 +62,10 @@ it("keeps custom model drafts until they save, so a failed save can be retried",
   await act(() => saves[2]!(true));
   await expect.element(add).toBeEnabled();
 
-  await userEvent.click(screen.getByRole("button", { name: "Edit kept-model", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "More actions for kept-model" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Edit name and options" }));
   const displayName = screen.getByRole("textbox", { name: "Display name", exact: true });
+  await expect.element(displayName).toHaveFocus();
   await userEvent.fill(displayName, "Renamed");
   await userEvent.click(screen.getByRole("button", { name: "Save", exact: true }));
   await act(() => saves[3]!(false));
@@ -124,7 +126,7 @@ it("names the custom model field and links its error for screen readers", async 
   await expect.element(input).not.toHaveAttribute("aria-invalid", "true");
 
   await userEvent.type(input, "{Enter}");
-  await expect.element(screen.getByRole("alert")).toHaveTextContent("Enter a model slug.");
+  await expect.element(screen.getByRole("alert")).toHaveTextContent("Enter a model ID.");
   await expect.element(input).toHaveAttribute("aria-invalid", "true");
-  await expect.element(input).toHaveAccessibleDescription("Enter a model slug.");
+  await expect.element(input).toHaveAccessibleDescription("Enter a model ID.");
 });

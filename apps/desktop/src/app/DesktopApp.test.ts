@@ -44,6 +44,7 @@ import * as DesktopLinuxUrlHandler from "./DesktopLinuxUrlHandler.ts";
 import * as DesktopPreReadyPlatform from "./DesktopPreReadyPlatform.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as DesktopState from "./DesktopState.ts";
+import * as DesktopThreadNotifications from "./DesktopThreadNotifications.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -54,6 +55,7 @@ import * as PreviewPasskeys from "../preview/Passkeys.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
 import * as DesktopSnapShot from "../snapShot/DesktopSnapShot.ts";
+import * as DesktopTray from "../window/DesktopTray.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import * as DesktopApplicationMenu from "../window/DesktopApplicationMenu.ts";
@@ -87,7 +89,6 @@ import * as AppleSpeech from "../speech/AppleSpeech.ts";
 // MT Code services the fork's startup also needs.
 import * as ComputerHistoryManager from "../computerHistory/ComputerHistoryManager.ts";
 import * as DesktopDeepLink from "./DesktopDeepLink.ts";
-import * as DesktopTray from "./DesktopTray.ts";
 import * as DesktopNotifications from "../notifications/DesktopNotifications.ts";
 
 interface StubbedDesktop {
@@ -139,6 +140,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
         Effect.provideService(DesktopPreReadyPlatform.DesktopPreReadyElectronOptions, {
           linux: null,
           linuxPasswordStoreCommandLine: "basic",
+          completeForwardedLaunch: Effect.void,
         }),
         Effect.provideService(DesktopShellEnvironment.DesktopShellEnvironment, {
           installIntoProcess: () => Effect.succeed(true),
@@ -187,6 +189,10 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
         Effect.provideService(DesktopSnapShot.DesktopSnapShot, {
           initialize: stub.initializeSnapShot ?? Effect.void,
         } as DesktopSnapShot.DesktopSnapShot["Service"]),
+        Effect.provideService(DesktopTray.DesktopTray, {
+          initialize: stub.record("tray"),
+          configure: () => Effect.void,
+        }),
         Effect.provideService(DesktopState.DesktopState, {
           quitting,
         } as DesktopState.DesktopState["Service"]),
@@ -208,6 +214,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
         Effect.provideService(DesktopServerExposure.DesktopServerExposure, {
           configureFromSettings: () => Effect.succeed({ mode: "local-only" }),
           backendConfig: Effect.succeed({ httpBaseUrl: new URL("http://127.0.0.1:3773") }),
+          disableRetiredTailscaleServe: stub.record("serve-retired"),
         } as unknown as DesktopServerExposure.DesktopServerExposure["Service"]),
         Effect.provideService(DesktopWslBackend.DesktopWslBackend, {
           reconcile: Effect.void,
@@ -253,6 +260,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           Layer.mock(DesktopSshEnvironment.DesktopSshEnvironment, {}),
           Layer.mock(DesktopSshPasswordPrompts.DesktopSshPasswordPrompts, {}),
           Layer.mock(DesktopTelemetryPublisher.DesktopTelemetryPublisher, {}),
+          Layer.mock(DesktopThreadNotifications.DesktopThreadNotifications, {}),
           Layer.mock(DesktopWebLinks.DesktopWebLinks, {}),
           Layer.mock(DesktopWslEnvironment.DesktopWslEnvironment, {}),
           Layer.mock(ElectronMenu.ElectronMenu, {}),
@@ -265,7 +273,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
             stopDaemon: () => Effect.void,
           }),
           Layer.mock(DesktopDeepLink.DesktopDeepLink, { configure: Effect.void }),
-          Layer.mock(DesktopTray.DesktopTray, { configure: Effect.void }),
+          Layer.mock(DesktopTray.DesktopTray, { initialize: Effect.void }),
           Layer.mock(DesktopNotifications.DesktopNotifications, {}),
           Layer.mock(AppleSpeech.AppleSpeech, {}),
           Layer.mock(LoopbackTunnel.LoopbackTunnel, {}),
@@ -347,7 +355,7 @@ it.effect.each([false])(
       // The backend spawns before menus, and its token is minted without waiting for the renderer.
       assert.deepEqual(
         events.filter((event) => event !== "token"),
-        ["identity", "ready", "identity", "backend", "menu", "window"],
+        ["identity", "ready", "identity", "backend", "menu", "tray", "window"],
       );
       assert.isAbove(events.indexOf("token"), events.indexOf("backend"));
       assert.isFalse(yield* Deferred.isDone(registrationStopped));
@@ -356,9 +364,12 @@ it.effect.each([false])(
       yield* Deferred.await(firstStopStarted);
       yield* Deferred.await(secondStopStarted);
       assert.isFalse(yield* Deferred.isDone(historyStarted));
+      // A backend still running would publish the Serve route again.
+      assert.notInclude(events, "serve-retired");
       assert.isFalse(yield* shutdown.isComplete);
       yield* Deferred.succeed(releaseStops, undefined);
       yield* Deferred.await(historyStarted);
+      assert.include(events, "serve-retired");
       assert.isFalse(yield* shutdown.isComplete);
       yield* Deferred.succeed(releaseHistory, undefined);
       const result = yield* Fiber.await(app);

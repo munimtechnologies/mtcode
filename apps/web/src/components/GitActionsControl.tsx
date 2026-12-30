@@ -619,6 +619,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
     cancelPublishSshPasswordPrompt();
     setPublishRemoteName("origin");
     setPublishRepositoryOverride(null);
+    setPublishVisibility("private");
     setPublishWizardStep(0);
     setPublishAdvancedOpen(false);
     setPublishError(null);

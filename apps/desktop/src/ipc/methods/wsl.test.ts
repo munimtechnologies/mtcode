@@ -8,7 +8,6 @@ import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopLifecycle from "../../app/DesktopLifecycle.ts";
 import * as DesktopShutdown from "../../app/DesktopShutdown.ts";
 import * as DesktopState from "../../app/DesktopState.ts";
-import * as DesktopTray from "../../app/DesktopTray.ts";
 import * as ElectronApp from "../../electron/ElectronApp.ts";
 import * as ElectronDialog from "../../electron/ElectronDialog.ts";
 import * as ElectronTheme from "../../electron/ElectronTheme.ts";
@@ -60,10 +59,6 @@ const layerUnusedLifecycleRuntime = Layer.mergeAll(
     DesktopEnvironment.DesktopEnvironment.of(
       {} as DesktopEnvironment.DesktopEnvironment["Service"],
     ),
-  ),
-  Layer.succeed(
-    DesktopTray.DesktopTray,
-    DesktopTray.DesktopTray.of({} as DesktopTray.DesktopTray["Service"]),
   ),
   Layer.succeed(
     DesktopWindow.DesktopWindow,

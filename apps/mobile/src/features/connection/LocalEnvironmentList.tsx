@@ -24,7 +24,6 @@ export function LocalEnvironmentList({
   | "onSetEnabled"
   | "onSetPinned"
   | "onUpdate"
-  | "opensDetails"
 > & {
   readonly environments: ReadonlyArray<EnvironmentRowProps["environment"]>;
   readonly expandedId: EnvironmentId | null;

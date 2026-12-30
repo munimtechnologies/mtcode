@@ -71,20 +71,12 @@ describe("ProviderSettingsForm helpers", () => {
     ]);
   });
 
-  it("uses a dedicated environment field instead of legacy Cursor CLI settings", () => {
+  it("uses a dedicated sign-in key instead of legacy Cursor CLI settings", () => {
     const cursor = providerClients.get(ProviderDriverKind.make("cursor"));
 
     expect(cursor).toBeDefined();
     expect(deriveProviderSettingsFields(cursor!)).toEqual([]);
-    expect(cursor?.environmentFields).toEqual([
-      {
-        name: "CURSOR_API_KEY",
-        label: "Grok Build API key",
-        description: "Optional. Overrides browser sign-in for this provider.",
-        placeholder: "Paste API key",
-        sensitive: true,
-      },
-    ]);
+    expect(cursor?.signInKey?.name).toBe("CURSOR_API_KEY");
   });
 
   it("exposes ACP Registry as an instance-only configurable driver", () => {

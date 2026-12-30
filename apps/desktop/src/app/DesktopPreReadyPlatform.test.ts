@@ -37,6 +37,7 @@ const {
 vi.mock("electron", () => ({
   app: {
     on: vi.fn(),
+    once: vi.fn(),
     setDesktopName: setDesktopNameMock,
     setName: setNameMock,
     getVersion: () => "0.0.37",
@@ -127,11 +128,12 @@ describe("DesktopPreReadyPlatform", () => {
         yield* Layer.build(
           DesktopPreReadyPlatform.layer.pipe(
             Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+            Layer.provide(Layer.succeed(HostProcess.HomeDirectory, "/home/alice")),
             Layer.provide(
               DesktopConfig.layerTest({
                 XDG_DATA_HOME: "/xdg",
                 APPIMAGE: "/Applications/current.AppImage",
-                T3CODE_HOME: " /home/alice/.t3-desktop ",
+                T3CODE_HOME: " ~/.t3-desktop ",
               }),
             ),
           ),
@@ -144,6 +146,7 @@ describe("DesktopPreReadyPlatform", () => {
         assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
         assert.include(identity.handler ?? "", "T3CODE_HOME='/home/alice/.t3-desktop'");
         assert.include(identity.desktopEntry ?? "", "Name=T3 Code\n");
+        assert.include(identity.desktopEntry ?? "", "StartupNotify=true");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/t3code;");
         assert.include(identity.desktopEntry ?? "", `Icon=${iconPath}`);
         assert.equal(
@@ -200,13 +203,17 @@ describe("DesktopPreReadyPlatform", () => {
   it.effect.each(["darwin", "win32"] as const)("leaves device scaling alone on %s", (platform) => {
     readFileSyncMock.mockReturnValue("1.75");
     hasSwitchMock.mockImplementation((name: string) => name === "force-device-scale-factor");
-    getSwitchValueMock.mockReturnValue("2");
+    getSwitchValueMock.mockImplementation((name: string) =>
+      name === "force-device-scale-factor" ? "2" : "",
+    );
 
     return Effect.gen(function* () {
       yield* DesktopPreReadyPlatform.make;
       assert.deepEqual(readFileSyncMock.mock.calls, []);
       assert.deepEqual(writeFileSyncMock.mock.calls, []);
-      assert.deepEqual(appendSwitchMock.mock.calls, []);
+      assert.isFalse(
+        appendSwitchMock.mock.calls.some(([name]) => name === "force-device-scale-factor"),
+      );
     }).pipe(Effect.provideService(HostProcess.Platform, platform));
   });
 
@@ -360,5 +367,26 @@ describe("DesktopPreReadyPlatform", () => {
         }),
       ),
     );
+  });
+
+  it.effect("ignores a relative XDG_DATA_HOME for the Linux desktop entry", () => {
+    vi.stubEnv("VITE_DEV_SERVER_URL", "");
+    getSwitchValueMock.mockReturnValue("");
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        yield* Layer.build(
+          DesktopPreReadyPlatform.layer.pipe(
+            Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+            Layer.provide(Layer.succeed(HostProcess.HomeDirectory, "/home/alice")),
+            Layer.provide(DesktopConfig.layerTest({ XDG_DATA_HOME: "data" })),
+          ),
+        );
+        const entryPath = writeFileSyncMock.mock.calls.find(([path]) =>
+          path.endsWith(".desktop"),
+        )?.[0];
+        assert.equal(entryPath, "/home/alice/.local/share/applications/t3code.desktop");
+      }),
+    ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
   });
 });

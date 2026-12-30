@@ -9,6 +9,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Ref from "effect/Ref";
 import { DEFAULT_APP_DISPLAY_NAME } from "../appDisplayName.ts";
+import * as CliError from "effect/cli/CliError";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
@@ -600,6 +601,35 @@ const migrationEntries = [
   ],
   [190, "RefreshEscapeSearchText", () => import("./Migrations/181_RefreshEscapeSearchText.ts")],
   [191, "WorkflowStepMessage", () => import("./Migrations/182_WorkflowStepMessage.ts")],
+  [
+    192,
+    "DeletedThreadCleanupClaims",
+    () => import("./Migrations/183_DeletedThreadCleanupClaims.ts"),
+  ],
+  [
+    193,
+    "LatestAuthoredMessageIndex",
+    () => import("./Migrations/184_LatestAuthoredMessageIndex.ts"),
+  ],
+  [194, "FewerEventIndexWrites", () => import("./Migrations/185_FewerEventIndexWrites.ts")],
+  [195, "ResumingMessageIndex", () => import("./Migrations/186_ResumingMessageIndex.ts")],
+  [
+    196,
+    "RunningNativeSubagentIndex",
+    () => import("./Migrations/187_RunningNativeSubagentIndex.ts"),
+  ],
+  [
+    197,
+    "RefreshMultilineInlineCodeSearchText",
+    () => import("./Migrations/188_RefreshMultilineInlineCodeSearchText.ts"),
+  ],
+  [
+    198,
+    "SharedSessionSubagentIndexes",
+    () => import("./Migrations/189_SharedSessionSubagentIndexes.ts"),
+  ],
+  [199, "LaunchNotices", () => import("./Migrations/190_LaunchNotices.ts")],
+  [200, "SubagentThreadIndex", () => import("./Migrations/191_SubagentThreadIndex.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -608,7 +638,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // on a 10 GB database. Startup screens warn before these, so tag new ones. Fork ids, mapped by name.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   69, 71, 73, 75, 77, 78, 81, 82, 90, 91, 94, 95, 97, 101, 103, 104, 108, 139, 142, 143, 148, 158,
-  162, 170, 172, 174, 177, 190,
+  162, 170, 172, 174, 177, 190, 193, 194, 195, 197,
 ]);
 
 // The newest migration that can outlast the fixed 30-minute deadline of older service launchers on
@@ -724,6 +754,16 @@ export function checkMigrationHistory(
   return { history, latest, preview: history !== recorded };
 }
 
+/**
+ * Callers check the tag of Effect's error, so this extends it. The message says which build to
+ * start, so the CLI prints it without a stack trace.
+ */
+class UnsupportedMigrationHistoryError extends Migrator.MigrationError {
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
+
 export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId?: number) {
   const sql = yield* SqlClient.SqlClient;
   const tables = yield* sql`
@@ -735,7 +775,10 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
   `;
   const result = checkMigrationHistory(recorded, throughId);
   if (result.reason !== undefined) {
-    return yield* new Migrator.MigrationError({ kind: "BadState", message: result.reason });
+    return yield* new UnsupportedMigrationHistoryError({
+      kind: "BadState",
+      message: result.reason,
+    });
   }
   const divergent = result.history.flatMap(({ id, name }) => {
     const expected = manifestNames.get(id);
@@ -797,7 +840,8 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   const executedMigrations: Array<readonly [id: number, name: string]> = [...previewMigrations];
   yield* Effect.gen(function* () {
     const prefetch =
-      latestRecordedId > 0 && pending.some(([id]) => id === 148 || id === 158 || id === 162)
+      latestRecordedId > 0 &&
+      pending.some(([id]) => id === 148 || id === 158 || id === 162 || id === 194)
         ? yield* migrationPrefetch()
         : undefined;
     for (const [index, [id, name]] of pending.entries()) {

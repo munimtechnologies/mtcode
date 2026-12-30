@@ -16,7 +16,6 @@ import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { stopChildProcessesBeforeExit, stopZygotesBeforeExit } from "./DesktopExitChildren.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
-import * as DesktopTray from "./DesktopTray.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
@@ -40,7 +39,6 @@ export type DesktopLifecycleRuntimeServices =
   | DesktopEnvironment.DesktopEnvironment
   | DesktopShutdown.DesktopShutdown
   | DesktopState.DesktopState
-  | DesktopTray.DesktopTray
   | DesktopWindow.DesktopWindow
   | ElectronApp.ElectronApp
   | ElectronTheme.ElectronTheme;
@@ -50,7 +48,7 @@ type DesktopLifecycleRegistrationServices =
   | ElectronWindow.ElectronWindow;
 
 /**
- * @effect-expect-leaking DesktopEnvironment | DesktopShutdown | DesktopState | DesktopTray | DesktopWindow | ElectronApp | ElectronTheme | ElectronWindow
+ * @effect-expect-leaking DesktopEnvironment | DesktopShutdown | DesktopState | DesktopWindow | ElectronApp | ElectronTheme | ElectronWindow
  */
 export class DesktopLifecycle extends Context.Service<
   DesktopLifecycle,
@@ -274,7 +272,6 @@ const make = (quit: QuitState): DesktopLifecycle["Service"] => ({
   }),
   register: Effect.fn("desktop.lifecycle.register")(function* (isInstallActive) {
     const desktopWindow = yield* DesktopWindow.DesktopWindow;
-    const desktopTray = yield* DesktopTray.DesktopTray;
     const electronWindow = yield* ElectronWindow.ElectronWindow;
     const electronApp = yield* ElectronApp.ElectronApp;
     const electronTheme = yield* ElectronTheme.ElectronTheme;
@@ -291,11 +288,9 @@ const make = (quit: QuitState): DesktopLifecycle["Service"] => ({
       // Cancelling the following app "before-quit" event breaks that sequence,
       // most visibly on macOS where the native updater performs the relaunch.
       quit.phase = "allowed";
-      // This event is synchronous and the updater's quit proceeds as soon as
-      // the listener returns, so a forked destroyAll would race the quit
-      // and windows could still be open when the process exits (visible on
-      // macOS). Destroy them inline.
-      Effect.runSyncWith(context)(
+      // The updater's quit closes the windows too and waits for them. destroyAll
+      // ends that wait when a page does not answer.
+      void runEffect(
         electronWindow.destroyAll.pipe(
           Effect.andThen(logLifecycleInfo("allowing updater-controlled quit")),
           Effect.catchCause((cause) =>
@@ -334,13 +329,6 @@ const make = (quit: QuitState): DesktopLifecycle["Service"] => ({
 
           if (environment.platform === "darwin") {
             return;
-          }
-
-          if (environment.platform === "win32") {
-            const hasTray = yield* desktopTray.isAvailable;
-            if (hasTray) {
-              return;
-            }
           }
 
           yield* app.quit;

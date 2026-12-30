@@ -15,7 +15,7 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         migrationManifest.map(([id]) => id),
-        Array.from({ length: 191 }, (_, index) => index + 1),
+        Array.from({ length: 200 }, (_, index) => index + 1),
       );
     }),
   );
@@ -157,6 +157,15 @@ layer("055_OrchestrationV2", (it) => {
         [189, "ScopedMessageSearchThreadTriggers"],
         [190, "RefreshEscapeSearchText"],
         [191, "WorkflowStepMessage"],
+        [192, "DeletedThreadCleanupClaims"],
+        [193, "LatestAuthoredMessageIndex"],
+        [194, "FewerEventIndexWrites"],
+        [195, "ResumingMessageIndex"],
+        [196, "RunningNativeSubagentIndex"],
+        [197, "RefreshMultilineInlineCodeSearchText"],
+        [198, "SharedSessionSubagentIndexes"],
+        [199, "LaunchNotices"],
+        [200, "SubagentThreadIndex"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
 
@@ -300,6 +309,15 @@ layer("055_OrchestrationV2", (it) => {
         { migration_id: 189, name: "ScopedMessageSearchThreadTriggers" },
         { migration_id: 190, name: "RefreshEscapeSearchText" },
         { migration_id: 191, name: "WorkflowStepMessage" },
+        { migration_id: 192, name: "DeletedThreadCleanupClaims" },
+        { migration_id: 193, name: "LatestAuthoredMessageIndex" },
+        { migration_id: 194, name: "FewerEventIndexWrites" },
+        { migration_id: 195, name: "ResumingMessageIndex" },
+        { migration_id: 196, name: "RunningNativeSubagentIndex" },
+        { migration_id: 197, name: "RefreshMultilineInlineCodeSearchText" },
+        { migration_id: 198, name: "SharedSessionSubagentIndexes" },
+        { migration_id: 199, name: "LaunchNotices" },
+        { migration_id: 200, name: "SubagentThreadIndex" },
       ]);
 
       const tables = yield* sql<{ readonly name: string }>`

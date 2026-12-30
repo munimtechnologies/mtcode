@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { GitCommandError } from "@t3tools/contracts/git";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { VcsProcessSpawnError } from "@t3tools/contracts/vcs";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -66,12 +67,14 @@ import * as PreviewAgentActivity from "./preview/PreviewAgentActivity.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
+import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "./project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
+import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
 import { ServerActivation } from "./serverActivation.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
@@ -199,6 +202,7 @@ const layerStartupDependencies = (options: {
   ) => Effect.Effect<ProjectService.ProjectService["Service"]>;
   readonly launchThread?: ThreadLaunch.ThreadLaunchService["Service"]["launch"];
   readonly launcherClient?: ServiceLauncherClient.ServiceLauncherClient["Service"];
+  readonly providers?: ReadonlyArray<ServerProvider>;
 }) => {
   const layerDatabase = Sqlite.layerMemory;
   const layerConfig = Layer.effect(
@@ -367,6 +371,17 @@ const layerStartupDependencies = (options: {
   return Layer.mergeAll(
     layerCoreBase,
     layerProjectService,
+    Layer.effect(
+      ProviderRegistry.ProviderRegistry,
+      Effect.map(ProviderRegistry.ProviderRegistry, (registry) => ({
+        ...registry,
+        getProviders: Effect.succeed(options.providers ?? []),
+      })),
+    ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
+    ManagedProjectFolders.layer.pipe(
+      Layer.provide(Layer.mergeAll(layerProjectService, layerWorkflow, layerGit)),
+      Layer.provide(layerCoreBase),
+    ),
     layerAuth,
     layerServerEnvironment,
     ServerLifecycleEvents.layer,
@@ -383,6 +398,7 @@ const layerStartupDependencies = (options: {
     Layer.succeed(
       DirectEndpoints.DirectEndpoints,
       DirectEndpoints.DirectEndpoints.of({
+        subscribeChanges: Effect.succeed(Stream.empty),
         resolve: () => Effect.succeed([]),
         resolveAvailable: () => Effect.succeed([]),
       }),
@@ -547,6 +563,63 @@ it.effect.each([
       ),
       Effect.provideService(ServerActivation, Effect.never),
     );
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("starts the bootstrap thread on a visible model when the default is hidden", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-startup-hidden-default-" });
+    const instanceId = ProviderInstanceId.make("codex");
+    const launched: Array<ThreadLaunch.ThreadLaunchInput["modelSelection"]> = [];
+    const dependencies = layerStartupDependencies({
+      cwd,
+      config: { autoBootstrapProjectFromCwd: true },
+      settings: {
+        defaultModelSelection: { instanceId, model: "hidden" },
+        providerModelPreferences: { [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] } },
+      },
+      providers: [
+        {
+          instanceId,
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          installed: true,
+          status: "ready",
+          version: null,
+          auth: { status: "authenticated" },
+          checkedAt: "2026-01-01T00:00:00Z",
+          models: ["hidden", "shown"].map((slug) => ({
+            slug,
+            name: slug,
+            isCustom: false,
+            capabilities: null,
+          })),
+          slashCommands: [],
+          skills: [],
+        },
+      ],
+      launchThread: (input) => {
+        launched.push(input.modelSelection);
+        return Effect.fail(
+          new ThreadManagement.ThreadManagementProviderInstanceDisabledError({
+            projectId: input.projectId,
+            instanceId,
+          }),
+        );
+      },
+    });
+    yield* Effect.gen(function* () {
+      const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
+      yield* startup.markHttpListening;
+      yield* startup.awaitCommandReady;
+    }).pipe(
+      Effect.provide(
+        ServerRuntimeStartup.layerWithOptions().pipe(Layer.provideMerge(dependencies)),
+      ),
+      Effect.provideService(ServerActivation, Effect.never),
+    );
+    assert.deepEqual(launched, [{ instanceId, model: "shown" }]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -880,18 +953,12 @@ it.effect("environment label updates subscribe before reading the initial snapsh
     const staleSettings = { ...DEFAULT_SERVER_SETTINGS, environmentLabel: "stale" };
     const freshSettings = { ...DEFAULT_SERVER_SETTINGS, environmentLabel: "fresh" };
     const scope = yield* Scope.Scope;
+    const settings = yield* ServerSettings.ServerSettingsService;
 
     const fiber = yield* ServerRuntimeStartup.runEnvironmentLabelUpdates(scope).pipe(
       Effect.provideService(ServerSettings.ServerSettingsService, {
-        start: Effect.void,
-        ready: Effect.void,
+        ...settings,
         getSettings: PubSub.publish(changes, freshSettings).pipe(Effect.as(staleSettings)),
-        updateSettings: () => Effect.die("unused"),
-        updateProviderInstance: () => Effect.die("unused"),
-        updateProjectMcpServer: () => Effect.die("unused"),
-        updateProjectSettingsOverrides: () => Effect.die("unused"),
-        withSettingsSnapshot: () => Effect.die("unused"),
-        streamChanges: Stream.empty,
         subscribeChanges: PubSub.subscribe(changes).pipe(
           Effect.map((subscription) => Stream.fromSubscription(subscription)),
         ),
@@ -911,5 +978,5 @@ it.effect("environment label updates subscribe before reading the initial snapsh
     yield* Deferred.await(freshLabelApplied);
     assert.deepStrictEqual(yield* Ref.get(appliedLabels), ["stale", "fresh"]);
     yield* Fiber.interrupt(fiber);
-  }),
+  }).pipe(Effect.provide(ServerSettings.layerTest())),
 );

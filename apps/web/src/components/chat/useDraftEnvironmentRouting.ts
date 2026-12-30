@@ -51,7 +51,7 @@ import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { trackPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { vcsEnvironment } from "../../state/vcs";
 import { readInitialBranchRefs } from "../../state/queries";
-import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
+import { resolveDefaultWorktreeBaseBranch } from "@t3tools/client-runtime/state/vcs";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
 
@@ -128,7 +128,8 @@ function readDestinationWorkspace(draft: DraftSessionState, projectRef: ScopedPr
   return retargetDraftWorkspace(draft, projectRef, AbortSignal.timeout(5_000));
 }
 
-// The base a new worktree starts from follows the draft to another machine when it exists there.
+// The base a new worktree starts from follows the draft to another machine unless that machine
+// answers without it. An unreadable or empty branch list is no reason to drop the user's pick.
 function worktreeBase(draft: DraftSessionState) {
   return draft.envMode === "worktree" && draft.worktreePath === null ? draft.branch : null;
 }
@@ -352,7 +353,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     }
     return loadBalancing.refreshSelection(loadBalancingCandidates).then(async (environmentId) => {
       const current = readCurrentRouting();
-      if (!current) return false;
+      if (!current) return "changed";
       const target = current.input.logicalProjectEnvironments.find(
         (candidate) => candidate.environmentId === environmentId,
       );
@@ -378,7 +379,8 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       const isWorktree = (workspace.envMode ?? originalDraft.envMode) === "worktree";
       const branch =
         isWorktree && (moved || originalDraft.branch === null)
-          ? await readWorktreeBase(projectRef, originalDraft.branch)
+          ? ((await readWorktreeBase(projectRef, originalDraft.branch)) ??
+            worktreeBase(originalDraft))
           : moved
             ? null
             : originalDraft.branch;
@@ -388,7 +390,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
             candidate.environmentId === environmentId && candidate.projectId === target.projectId,
         )
       )
-        return false;
+        return "changed";
 
       carryFanoutSelections(originalDraft, target.environmentId);
       // The send must read the target project's composer and provider context after retargeting.
@@ -662,10 +664,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       const moved = changesProject(currentDraft, projectRef);
       const keptBase =
         moved &&
-        resolvedBase !== null &&
+        base !== null &&
         (workspace.envMode ?? currentDraft.envMode) === "worktree" &&
         worktreeBase(currentDraft) === base
-          ? { branch: resolvedBase }
+          ? { branch: resolvedBase ?? base }
           : {};
       carryFanoutSelections(currentDraft, target.environmentId);
       // Read after the workspace wait, so a mode picked meanwhile is kept.

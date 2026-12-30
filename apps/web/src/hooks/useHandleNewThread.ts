@@ -126,6 +126,8 @@ export function createNewThreadHandler(router: AnyRouter) {
       envMode?: DraftThreadEnvMode;
       startFromOrigin?: boolean;
       replace?: boolean;
+      /** Keeps Auto routing from moving the draft off the machine `projectRef` names. */
+      environmentSelection?: "manual";
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
       /**
@@ -343,6 +345,9 @@ export function createNewThreadHandler(router: AnyRouter) {
     const hasEnvModeOption = workspaceOptions?.envMode !== undefined;
     const hasStartFromOriginOption = workspaceOptions?.startFromOrigin !== undefined;
     const group = options?.group;
+    const environmentOverride = options?.environmentSelection
+      ? { environmentSelection: options.environmentSelection }
+      : {};
     const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id);
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
@@ -421,6 +426,7 @@ export function createNewThreadHandler(router: AnyRouter) {
             threadId: emptyStoredDraftThread.threadId,
             ...(implicitRuntimeMode ? { runtimeMode: implicitRuntimeMode } : {}),
             ...workspaceContext,
+            ...environmentOverride,
             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
             // Also takes the group's current name.
             ...(group ? { group } : {}),
@@ -475,6 +481,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           resolveImplicitRuntimeMode(currentRouteTarget.draftId) ??
           latestActiveDraftThread.runtimeMode,
         interactionMode: latestActiveDraftThread.interactionMode,
+        ...environmentOverride,
         ...pickExplicitWorkspaceOptions(workspaceOptions),
       });
       seedPrompt(currentRouteTarget.draftId);
@@ -503,6 +510,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           ? { workspaceExplicit: true }
           : {}),
         runtimeMode: projectSettings.settings.defaultRuntimeMode,
+        ...environmentOverride,
         ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
         ...(group ? { group } : {}),
       });

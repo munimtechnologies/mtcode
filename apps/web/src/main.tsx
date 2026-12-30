@@ -1,3 +1,4 @@
+import "./browserPolyfills";
 import "./i18n/initializeI18n";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -8,10 +9,15 @@ import "./index.css";
 import { trackKeyboardLayout } from "@t3tools/shared/keyboardLayout";
 import { ConnectProvidersRoot, useConnectProviders } from "./cloud/connectProviderContext";
 import { providerHasRelay } from "./cloud/connectProviders";
-import { hasClerkPublicConfig, resolveCloudPublicConfig } from "./cloud/publicConfig";
+import {
+  hasClerkPublicConfig,
+  hasCloudPublicConfig,
+  resolveCloudPublicConfig,
+} from "./cloud/publicConfig";
 import { isElectron } from "./env";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
+import { preloadConnectOnboardingDialog } from "./components/cloud/ConnectOnboardingDialogHost";
 import { whenLocaleReady } from "./i18n/runtime";
 import { chunkLoadState } from "./lib/chunkReloadGuard";
 
@@ -78,6 +84,9 @@ if (isElectron) {
 // initial route chunks first; the splash then holds until real UI paints.
 export const startup = Promise.all([
   clerkGateModule,
+  hasCloudPublicConfig(cloudConfig)
+    ? preloadConnectOnboardingDialog().catch(() => undefined)
+    : null,
   // Chained so settings have usually hydrated; English resolves without a chunk load.
   initialRouteLoad.then(whenLocaleReady),
 ])

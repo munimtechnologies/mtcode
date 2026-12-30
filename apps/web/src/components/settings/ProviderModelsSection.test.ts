@@ -1,9 +1,11 @@
+import type { ListedModel } from "@t3tools/client-runtime/provider-models";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   ALL_LABEL_ID,
   HIDDEN_LABEL_ID,
   HIDDEN_SLOT_ID,
+  modelListItems,
   resolveModelListDrop,
   type ModelListDrop,
 } from "./ProviderModelsSection";
@@ -88,6 +90,45 @@ describe("resolveModelListDrop", () => {
       modelOrder: ["fav", "b", "a", "c", "d"],
       favoriteModels: ["gone-fav", "fav"],
       hiddenModels: ["fav", "gone-hidden", "c", "d"],
+    });
+  });
+});
+
+const row = (slug: string, group: ListedModel["group"]): ListedModel => ({
+  model: { slug, name: slug, isCustom: false, capabilities: null },
+  group,
+  hidden: group === "hidden",
+});
+
+describe("modelListItems", () => {
+  it("offers a slot only for a group that is really empty, not one that is folded away", () => {
+    const shown = [row("a", "visible"), row("b", "visible")];
+    expect(modelListItems(shown, shown)).toEqual(["a", "b", HIDDEN_LABEL_ID, HIDDEN_SLOT_ID]);
+    expect(modelListItems(shown, [...shown, row("c", "hidden")])).toEqual([
+      "a",
+      "b",
+      HIDDEN_LABEL_ID,
+    ]);
+  });
+
+  it("keeps folded rows in the saved order when a shown row is dropped", () => {
+    const all = [
+      row("a", "visible"),
+      row("b", "visible"),
+      row("folded", "visible"),
+      row("folded-hidden", "hidden"),
+    ];
+    const result = drop({
+      items: modelListItems(all, all),
+      favoriteModels: [],
+      hiddenModels: ["folded-hidden"],
+      activeId: "a",
+      overId: HIDDEN_LABEL_ID,
+    });
+    expect(result).toEqual({
+      modelOrder: ["b", "folded", "a", "folded-hidden"],
+      favoriteModels: [],
+      hiddenModels: ["folded-hidden", "a"],
     });
   });
 });

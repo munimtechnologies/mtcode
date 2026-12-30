@@ -16,9 +16,17 @@ export function resolveDesktopBaseDir(input: {
   readonly t3Home: Option.Option<string>;
   readonly defaultHomeDirName?: string;
 }): string {
-  return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
-    input.joinPath(input.homeDirectory, input.defaultHomeDirName ?? ".t3"),
-  );
+  const configured = normalizeConfiguredBaseDir(input.t3Home);
+  if (Option.isNone(configured)) {
+    return input.joinPath(input.homeDirectory, input.defaultHomeDirName ?? ".t3");
+  }
+  const baseDir = configured.value;
+  // Same rule as the server's resolveBaseDir, or the two would keep their state in different folders.
+  if (baseDir === "~") return input.homeDirectory;
+  if (baseDir.startsWith("~/") || baseDir.startsWith("~\\")) {
+    return input.joinPath(input.homeDirectory, baseDir.slice(2));
+  }
+  return baseDir;
 }
 
 export function resolveDesktopStateDir(input: {

@@ -158,6 +158,7 @@ import { toastManager } from "../ui/toast";
 import { usePanelAnimationSettings, usePanelPresence } from "~/panelAnimations";
 import {
   PULL_REQUESTS_PANEL_REF,
+  isRightPanelOpen,
   selectActiveRightPanelSurface,
   selectSelectedRightPanelSurface,
   selectThreadRightPanelState,
@@ -180,6 +181,7 @@ import {
 } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
+import { readPagePanelRef } from "~/state/pagePanel";
 import { primaryServerKeybindingsAtom, primaryServerProvidersAtom } from "~/state/server";
 import { pullRequestLinkPanelTarget } from "~/lib/openPullRequestLink";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
@@ -192,6 +194,7 @@ function getShortcutContext() {
     terminalOpen: false,
     previewFocus: false,
     previewOpen: false,
+    rightPanelOpen: isRightPanelOpen(readPagePanelRef("/pull-requests")),
     modelPickerOpen: false,
     isWeb: !isElectron,
     isDesktop: isElectron,
@@ -1858,7 +1861,7 @@ export function PullRequestsPage() {
             search.host !== undefined
           }
           searching={typedQuery.length > 0 && (!querySettled || showingCarried)}
-          searchErrors={answered?.errors ?? []}
+          listErrors={answered?.errors ?? []}
           canLoadMore={answered?.truncated === true && (canContinue || pageSize < MAX_PAGE_SIZE)}
           loadingMore={loadingMore}
           onClearQuery={() => updateListScope({ q: undefined })}
@@ -1928,7 +1931,7 @@ export function PullRequestsPage() {
                   modelOptionsByInstance={rankingModelOptions}
                   size="xs"
                   triggerClassName="h-6 min-w-0 max-w-none shrink-0 text-xs font-normal"
-                  triggerAriaLabel={gt`Model that ranks upstream pull requests`}
+                  settingLabel={gt`Model that ranks upstream pull requests`}
                   onInstanceModelChange={(instanceId, model) => {
                     updateRankingSettings({
                       pullRequestRankingModelSelection: createModelSelection(instanceId, model),

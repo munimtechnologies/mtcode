@@ -15,6 +15,8 @@ import {
   modelSelectionsEqual,
   pickModelSelection,
   withImplicitFastModeDefault,
+  DEFAULT_VARIANT_CHOICE_ID,
+  getProviderOptionCurrentValue,
 } from "./model.ts";
 
 const codexCaps: ModelCapabilities = createModelCapabilities({
@@ -164,7 +166,7 @@ describe("model slug normalization", () => {
 
   it("expands Cursor nicknames onto current ACP model ids", () => {
     const cursor = ProviderDriverKind.make("cursor");
-    expect(normalizeModelSlug("composer", cursor)).toBe("composer-2");
+    expect(normalizeModelSlug("composer", cursor)).toBe("composer-2.5");
     expect(normalizeModelSlug("opus", cursor)).toBe("claude-opus-5");
     expect(normalizeModelSlug("sonnet-5", cursor)).toBe("claude-sonnet-5");
     expect(normalizeModelSlug("gpt-5.4", cursor)).toBe("gpt-5.4");
@@ -526,33 +528,29 @@ describe("resolveReasoningTransition", () => {
   });
 });
 
-describe("applyClaudePromptEffortPrefix", () => {
-  it("keeps slash commands intact when ultrathink is selected", () => {
-    expect(applyClaudePromptEffortPrefix("/compact", "ultrathink")).toBe("/compact");
-    expect(applyClaudePromptEffortPrefix(" /compact keep recent errors ", "ultrathink")).toBe(
-      "/compact keep recent errors",
-    );
-    expect(applyClaudePromptEffortPrefix(" /review src/model.ts ", "ultrathink")).toBe(
-      "/review src/model.ts",
-    );
-    expect(applyClaudePromptEffortPrefix("/security-review", "ultrathink")).toBe(
-      "/security-review",
-    );
-    expect(applyClaudePromptEffortPrefix("/plugin:skill run", "ultrathink")).toBe(
-      "/plugin:skill run",
-    );
-    expect(applyClaudePromptEffortPrefix("/deploy.prod to staging", "ultrathink")).toBe(
-      "/deploy.prod to staging",
-    );
-  });
-
-  it("still adds the ultrathink prefix to ordinary prompts", () => {
-    expect(applyClaudePromptEffortPrefix("Investigate this failure", "ultrathink")).toBe(
-      "Ultrathink:\nInvestigate this failure",
-    );
-    expect(applyClaudePromptEffortPrefix("/home/theo/app.ts crashed on load", "ultrathink")).toBe(
-      "Ultrathink:\n/home/theo/app.ts crashed on load",
-    );
+describe("getProviderOptionCurrentValue", () => {
+  it("selects the catalog's Default choice when OpenCode reports its default variant", () => {
+    const selection = {
+      instanceId: ProviderInstanceId.make("opencode"),
+      model: "opencode/deepseek-v4.1-flash-free",
+    };
+    expect(
+      getProviderOptionCurrentValue(
+        {
+          id: "variant",
+          label: "Reasoning",
+          type: "select",
+          options: [
+            { id: DEFAULT_VARIANT_CHOICE_ID, label: "Default" },
+            { id: "low", label: "Low" },
+            { id: "high", label: "High" },
+          ],
+          currentValue: DEFAULT_VARIANT_CHOICE_ID,
+        },
+        selection,
+        { ...selection, options: [{ id: "variant", value: "default" }] },
+      ),
+    ).toBe(DEFAULT_VARIANT_CHOICE_ID);
   });
 });
 

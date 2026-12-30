@@ -120,6 +120,7 @@ export function SshPasswordRequestDialog({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const isRespondingRef = useRef(false);
   const formId = useId();
+  const promptId = useId();
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -227,7 +228,9 @@ export function SshPasswordRequestDialog({
           >
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium text-foreground">{request.prompt}</p>
+                <label htmlFor={promptId} className="text-sm font-medium text-foreground">
+                  {request.prompt}
+                </label>
                 {remainingLabel ? (
                   <span
                     className={
@@ -244,6 +247,7 @@ export function SshPasswordRequestDialog({
                 ref={inputRef}
                 autoComplete="current-password"
                 disabled={isResponding || isExpired}
+                id={promptId}
                 name="ssh-password"
                 type="password"
                 value={password}
@@ -251,7 +255,9 @@ export function SshPasswordRequestDialog({
               />
             </div>
             {visibleResponseError ? (
-              <p className="text-sm text-destructive">{visibleResponseError}</p>
+              <p key="error" role="alert" className="text-sm text-destructive">
+                {visibleResponseError}
+              </p>
             ) : (
               <p className="text-sm text-muted-foreground">{copy.hint}</p>
             )}
