@@ -1140,7 +1140,7 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
 // The server compile cache adds one file per loaded server chunk (75 in 0.1.70,
 // after upstream split forge and issue tracker drivers into lazy chunks; 245 in
 // 0.1.74, after upstream made every migration a lazy import).
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 400;
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 460;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
