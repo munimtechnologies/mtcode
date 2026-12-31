@@ -274,7 +274,7 @@ it.each(["local-exec", "remote-links"] as const)(
     state.remote =
       mode === "local-exec" ? { mode } : { mode, host: { kind: "ssh-alias", host: "test-host" } };
     await renderPicker(["cursor", "vscode"], true);
-    byLabel("Open in Cursor");
+    byLabel("Open in Grok Build");
     await click(byLabel("Open options"));
     await click(menuItems().find((item) => item.textContent?.includes("VS Code"))!);
     expect(window.localStorage.getItem("t3code:last-editor")).toBe('"vscode"');

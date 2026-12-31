@@ -37,9 +37,9 @@ it("reports the running Nightly app, not the custom frontend's Stable build vers
   const { AboutSettingsPanel } = await import("./SettingsPanels");
   await using screen = await render(<AboutSettingsPanel />);
 
-  await expect
-    .element(screen.getByRole("combobox", { name: "Update track" }))
-    .toHaveTextContent("Nightly");
-  expect.soft(screen.container.textContent).toContain(upToDateNightly.currentVersion);
+  // MT Code has one release track, so there is no track picker and the version drops its suffix.
+  const [currentVersion] = upToDateNightly.currentVersion.split("-");
+  await expect.element(screen.getByText(currentVersion!, { exact: true })).toBeVisible();
+  expect.soft(screen.container.textContent).not.toContain("Update track");
   expect.soft(screen.container.textContent).not.toContain("still runs Stable");
 });
