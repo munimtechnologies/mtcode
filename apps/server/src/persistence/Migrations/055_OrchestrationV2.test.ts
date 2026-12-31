@@ -15,7 +15,7 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         migrationManifest.map(([id]) => id),
-        Array.from({ length: 200 }, (_, index) => index + 1),
+        Array.from({ length: 201 }, (_, index) => index + 1),
       );
     }),
   );
@@ -166,6 +166,7 @@ layer("055_OrchestrationV2", (it) => {
         [198, "SharedSessionSubagentIndexes"],
         [199, "LaunchNotices"],
         [200, "SubagentThreadIndex"],
+        [201, "RunInstanceExecutionOrder"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
 
@@ -318,6 +319,7 @@ layer("055_OrchestrationV2", (it) => {
         { migration_id: 198, name: "SharedSessionSubagentIndexes" },
         { migration_id: 199, name: "LaunchNotices" },
         { migration_id: 200, name: "SubagentThreadIndex" },
+        { migration_id: 201, name: "RunInstanceExecutionOrder" },
       ]);
 
       const tables = yield* sql<{ readonly name: string }>`

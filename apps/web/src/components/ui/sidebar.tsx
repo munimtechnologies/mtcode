@@ -540,7 +540,7 @@ function SidebarRestoreHandle({ options }: { options: SidebarResolvedResizableOp
       width: 0,
       edge: "right",
       bounds: { min: 0, max: options.maxWidth },
-      cancelOnInterrupt: true,
+      cancelOnInterrupt: () => true,
       resize(nextWidth) {
         const shouldRestore = nextWidth >= 48;
         if (shouldRestore !== restorePending) {
@@ -613,6 +613,7 @@ function SidebarRestoreHandle({ options }: { options: SidebarResolvedResizableOp
 function SidebarRail({
   className,
   onClick,
+  onDoubleClick,
   onPointerCancel,
   onLostPointerCapture,
   onPointerDown,
@@ -624,6 +625,7 @@ function SidebarRail({
   const gt = useGT();
   const sidebarInstance = React.use(SidebarInstanceContext);
   const suppressClickRef = React.useRef(false);
+  const suppressDoubleClickRef = React.useRef(false);
   const resolvedResizable = sidebarInstance?.resizable ?? null;
   const canResize = resolvedResizable !== null && open;
   const railLabel = canResize ? gt`Resize Sidebar` : gt`Toggle Sidebar`;
@@ -669,7 +671,7 @@ function SidebarRail({
       width,
       edge: side === "left" ? "right" : "left",
       bounds: { min: options.minWidth, max: options.maxWidth },
-      cancelOnInterrupt: canCollapse,
+      cancelOnInterrupt: () => collapsePending,
       resize(nextWidth, rawWidth) {
         const shouldCollapse =
           canCollapse && rawWidth < options.minWidth * (1 - SIDEBAR_COLLAPSE_DRAG_RATIO);
@@ -694,8 +696,10 @@ function SidebarRail({
       },
       finish(finalWidth, moved) {
         suppressClickRef.current = moved;
+        suppressDoubleClickRef.current = moved;
+        if (!moved) return;
         commitSidebarWidth(wrapper, options, finalWidth);
-        if (moved && collapsePending) setOpen(false);
+        if (collapsePending) setOpen(false);
       },
       cleanup() {
         if (canCollapse) {
@@ -739,6 +743,11 @@ function SidebarRail({
     toggleSidebar();
   };
 
+  const handleDoubleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    // A drag begun on the second press of a double-click still ends in a dblclick.
+    if (!suppressDoubleClickRef.current) onDoubleClick?.(event);
+  };
+
   const rail = (
     <button
       aria-label={railLabel}
@@ -758,6 +767,7 @@ function SidebarRail({
       data-sidebar="rail"
       data-slot="sidebar-rail"
       onClick={handleClick}
+      onDoubleClick={handleDoubleClick}
       onLostPointerCapture={(event) => {
         onLostPointerCapture?.(event);
         if (!event.defaultPrevented) resize.onLostPointerCapture(event);
@@ -767,6 +777,8 @@ function SidebarRail({
         if (!event.defaultPrevented) resize.onPointerCancel(event);
       }}
       onPointerDown={(event) => {
+        suppressClickRef.current = false;
+        suppressDoubleClickRef.current = false;
         onPointerDown?.(event);
         if (!event.defaultPrevented) resize.onPointerDown(event);
       }}
@@ -793,7 +805,7 @@ function SidebarInput({ className, ...props }: Omit<InputProps, "unstyled" | "va
   return (
     <Input
       className={cn(
-        "[&_[data-slot=input]]:h-auto [&_[data-slot=input]]:p-0 [&_[data-slot=input]]:font-medium [&_[data-slot=input]]:text-sidebar-foreground [&_[data-slot=input]]:text-sm [&_[data-slot=input]]:leading-normal [&_[data-slot=input]]:placeholder:text-sidebar-muted-foreground",
+        "[&_[data-slot=input]]:h-auto [&_[data-slot=input]]:p-0 [&_[data-slot=input]]:font-medium [&_[data-slot=input]]:text-sidebar-foreground [&_[data-slot=input]]:text-base sm:[&_[data-slot=input]]:text-sm [&_[data-slot=input]]:leading-normal [&_[data-slot=input]]:placeholder:text-sidebar-muted-foreground",
         className,
       )}
       unstyled

@@ -50,7 +50,8 @@ const fromLenientJsonString = new SchemaTransformation.Transformation(
 export const fromLenientJson = <S extends Schema.Top>(schema: S) =>
   Schema.String.pipe(Schema.decodeTo(schema, fromLenientJsonString));
 
-const decodeLenientUnknown = Schema.decodeExit(fromLenientJson(Schema.Unknown));
+/** Reads JSON that may hold comments and trailing commas. */
+export const decodeLenientUnknown = Schema.decodeExit(fromLenientJson(Schema.Unknown));
 
 /** Whether a candidate parses, and whether it parsed to an object with at least one key. */
 const parseCandidate = (candidate: string): "empty" | "filled" | null => {

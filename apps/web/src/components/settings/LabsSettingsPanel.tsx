@@ -3,7 +3,6 @@ import {
   managedCapabilityDenial,
 } from "@t3tools/client-runtime/contract-labels";
 import { useAuth } from "@clerk/react";
-import { Link } from "@tanstack/react-router";
 import { TriangleAlertIcon, XIcon } from "lucide-react";
 import { hiddenSettingInUse, hiddenSettingsVisible } from "@t3tools/client-runtime/hidden-settings";
 import { T, useGT, useMessages } from "gt-react";
@@ -114,7 +113,7 @@ function ThreadGroupsRow() {
       serverScoped
       {...searchableSetting("thread-groups")}
       settingKeys={["threadGroupsEnabled"]}
-      description={gt`In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.`}
+      description={gt`Group related threads together in the sidebar.`}
       control={
         <ScopedSwitch
           settingKeys={["threadGroupsEnabled"]}
@@ -136,7 +135,7 @@ function BroadcastModeRow() {
     <SettingsRow
       {...searchableSetting("broadcast-mode")}
       devicePreference
-      description={gt`Hide detected emails, IP addresses and API keys on screen. Some details may still be visible. Sent and copied text stays unchanged.`}
+      description={gt`Mask emails, IP addresses, and API keys on screen.`}
       control={
         <Switch
           checked={settings.broadcastMode}
@@ -160,8 +159,8 @@ function KeepRunningInTrayRow() {
       devicePreference
       description={
         navigator.platform.toLowerCase().includes("linux")
-          ? gt`Closing the window keeps ${{ appName: APP_DISPLAY_NAME }} running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon. If your desktop has no system tray, closing the window quits ${{ appName: APP_DISPLAY_NAME }}.`
-          : gt`Closing the window keeps ${{ appName: APP_DISPLAY_NAME }} running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon.`
+          ? gt`Keep ${{ appName: APP_DISPLAY_NAME }} in the system tray when closed. Quits normally if no tray exists.`
+          : gt`Keep ${{ appName: APP_DISPLAY_NAME }} in the system tray when closed so agents stay active.`
       }
       status={permissionMessage}
       control={
@@ -200,7 +199,7 @@ function ThreadPopoutWindowsRow() {
     <SettingsRow
       {...searchableSetting("thread-popout-windows")}
       devicePreference
-      description={gt`Open a thread in its own window, from its title or right-click menu.`}
+      description={gt`Open any thread in its own window from the header or right-click menu.`}
       control={
         <Switch
           checked={settings.threadPopoutWindowsEnabled}
@@ -223,7 +222,7 @@ function FoldBackgroundUpdatesRow() {
     <SettingsRow
       {...searchableSetting("fold-background-updates")}
       devicePreference
-      description={gt`Fold short subagent and pull request updates once a newer reply replaces them. Expand the work duration to see them again.`}
+      description={gt`Collapse short subagent and PR updates once a newer reply arrives.`}
       control={
         <Switch
           checked={settings.foldBackgroundUpdates}
@@ -246,7 +245,7 @@ function GuestLinksRowWithSignIn() {
   return (
     <SettingsRow
       {...searchableSetting("guest-links")}
-      description={gt`Share a thread with a guest who watches it live in a browser and sends messages you approve. Sign in to T3 Connect to use guest links.`}
+      description={gt`Let guests watch and suggest messages. Sign in to T3 Connect to enable.`}
       control={
         <Button size="sm" variant="outline" onClick={openAuthPrompt}>
           <T>Sign in</T>
@@ -278,16 +277,7 @@ function GuestLinksRow() {
       settingKeys={["guestSharingEnabled"]}
       // Turning guest links off still works without T3 Connect.
       managed={settings.guestSharingEnabled ? undefined : connectDenial}
-      description={
-        <T>
-          Share a thread with a guest who watches it live in a browser and sends messages you
-          approve. Needs T3 Connect: sign in and link this machine in{" "}
-          <Link to="/settings/access" className="underline underline-offset-2">
-            Sharing & access
-          </Link>
-          . Turning it off stops every guest link.
-        </T>
-      }
+      description={gt`Let guests watch and suggest messages.`}
       control={
         <ScopedSwitch
           settingKeys={["guestSharingEnabled"]}
@@ -310,7 +300,7 @@ function WorkflowsRow() {
       serverScoped
       {...searchableSetting("workflows-beta")}
       settingKeys={["workflowsEnabled"]}
-      description={gt`Run multi-step workflows from files in the workflows folder of this server's T3 home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.`}
+      description={gt`Run workflows from this server's workflows folder via the command palette.`}
       control={
         <ScopedSwitch
           settingKeys={["workflowsEnabled"]}
@@ -370,7 +360,7 @@ function DeleteOldToolCallsRow() {
       serverScoped
       {...searchableSetting("delete-old-tool-calls")}
       settingKeys={["deleteOldToolCalls"]}
-      description={gt`Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.`}
+      description={gt`Permanently delete outdated tool calls from old threads.`}
       control={
         <ScopedSwitch
           settingKeys={["deleteOldToolCalls"]}

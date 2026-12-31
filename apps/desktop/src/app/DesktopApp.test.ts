@@ -103,6 +103,7 @@ interface StubbedDesktop {
   readonly flushRendererHistory?: Effect.Effect<void>;
   readonly tokenRequested?: Deferred.Deferred<void>;
   readonly activationStarted?: Deferred.Deferred<void>;
+  readonly signalsTakenOver?: Deferred.Deferred<void>;
   readonly answerDialog?: (options: Electron.MessageBoxOptions) => number;
 }
 
@@ -158,6 +159,9 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
         Effect.provideService(DesktopLifecycle.DesktopLifecycle, {
           register: () => Effect.void,
           relaunch: () => Effect.void,
+          takeOverSignals: stub.signalsTakenOver
+            ? Deferred.succeed(stub.signalsTakenOver, undefined).pipe(Effect.asVoid)
+            : Effect.void,
         }),
         Effect.provideService(DesktopClerk.DesktopClerk, {
           configure: () => Effect.void,
@@ -310,6 +314,7 @@ it.effect.each([false])(
       const historyStarted = yield* Deferred.make<void>();
       const releaseHistory = yield* Deferred.make<void>();
       const tokenRequested = yield* Deferred.make<void>();
+      const signalsTakenOver = yield* Deferred.make<void>();
       const events: string[] = [];
       const app = yield* runStubbedDesktop({
         localEnvironmentEnabled: true,
@@ -322,6 +327,7 @@ it.effect.each([false])(
           }),
         windowStarted,
         tokenRequested,
+        signalsTakenOver,
         initializeSnapShot: Deferred.await(releaseSnapShot),
         registerLinuxUrlHandler: Deferred.succeed(registrationStarted, undefined).pipe(
           Effect.andThen(Deferred.await(releaseRegistration)),
@@ -350,8 +356,11 @@ it.effect.each([false])(
       yield* Deferred.await(registrationStarted);
       // Window creation must not wait on capture shortcut registration.
       yield* Deferred.await(windowStarted);
+      // Signal takeover waits until startup finishes so a blocked boot can still be interrupted.
+      assert.isFalse(yield* Deferred.isDone(signalsTakenOver));
       yield* Deferred.succeed(releaseSnapShot, undefined);
       yield* Deferred.await(tokenRequested);
+      yield* Deferred.await(signalsTakenOver);
       // The backend spawns before menus, and its token is minted without waiting for the renderer.
       assert.deepEqual(
         events.filter((event) => event !== "token"),

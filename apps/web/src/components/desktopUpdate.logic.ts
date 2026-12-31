@@ -43,7 +43,10 @@ export function getDesktopUpdateReleaseUrl(
 ): string | null {
   const normalizedVersion = version?.trim();
   if (!normalizedVersion) return null;
-  return `${desktopReleaseRepositoryUrl(repository)}/tag/v${encodeURIComponent(normalizedVersion)}`;
+  const releasesUrl = desktopReleaseRepositoryUrl(repository);
+  // MT Code tags its releases munim-v<version>; upstream uses v<version>.
+  const tagPrefix = releasesUrl.includes("/munimtechnologies/mtcode/") ? "munim-v" : "v";
+  return `${releasesUrl}/tag/${tagPrefix}${encodeURIComponent(normalizedVersion)}`;
 }
 
 export function getDesktopUpdateReleaseHistoryUrl(

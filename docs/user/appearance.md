@@ -1,18 +1,12 @@
 # Appearance and themes
 
-Customize T3 Code's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
+In **Settings → Appearance** choose light, dark or system mode and a theme for each. Mobile keeps separate themes and font settings. Android 12+ can use wallpaper colors with **Material You**.
 
 MT Code ships wearing its own theme, first in the library: the stock light palette paired with a charcoal-and-blue dark one. The card next to it, **T3 Code**, is the palette the app wears with no theme installed — T3's own light and dark pair — so the original look is one click away.
 
-## Switch themes and appearance
-
-- **Web and desktop**: Open **Settings → Appearance** to choose a theme and light, dark, or system mode. Select the light or dark preview on a theme card to pair different themes with each mode.
-  - Open theme picker from anywhere: `Cmd+Option+A` (macOS) or `Ctrl+Alt+A` (Windows/Linux), or **Change theme** in the command palette.
-  - Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
-- **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
-  - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
-
-To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
+- Enable **Composer context** on web or desktop to keep branch controls after the first message.
+- **Render math** typesets LaTeX in replies and Markdown previews and is on by default in MT Code. Escape literal dollar signs with `\$`.
+- Set **Panel animations** to zero for instant transitions.
 
 ## Sidebar sky and app icon
 
@@ -22,25 +16,11 @@ To replace the desktop interface with your own build or try live edits, see [Cus
 - **Weather**: Coordinates are sent to [Open-Meteo](https://open-meteo.com/) for daylight and weather, falling back to MET Norway and then wttr.in when Open-Meteo does not answer; the attribution link names the provider that did. Weather refreshes every 15 minutes while the app is visible. If no provider answers, the app keeps the last sky or shows Night sky until it can update.
 - **App icon** (desktop): Set **App icon → Match sidebar artwork** to put the same sky behind the white MT mark, or choose a fixed sky or a separate local day/night/weather mode for the icon. This changes the running Dock or window icon, not the installed app bundle or the mobile launcher icon. With no sidebar artwork, Match sidebar artwork uses the default app icon.
 
-## Composer context
-
-Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
-
-## Math
-
-**Settings → Appearance → Render math** (per device; on by default in MT Code) renders LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
-
-- Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
-- Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
-- Copying a formula or exporting a table preserves the raw TeX. The composer and sent prompts do not typeset math.
-
-## Motion
-
-Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
-
 ## Custom themes
 
 On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a T3 Code or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
+
+On mobile, choose **Add theme** in **Settings → Appearance** to create a theme, or to add a T3 Code or VS Code theme from a file or copied JSON. It stays on that device. Custom CSS and syntax colors do not apply on mobile.
 
 ### Custom CSS
 
@@ -51,9 +31,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 - External resource loading (`@import`, `image-set()`, and non-`data:`/`#id` `url()`) is blocked for security. Use a [background image](#background-image) for full-size images.
 - **Recovery**: If custom CSS hides something you need, run `t3 theme set t3-chat` on the server or press `Cmd+Option+A` / `Ctrl+Alt+A` to switch themes.
 
-### Ask an agent
-
-An agent running on the same machine as the server in **Full access** mode can restyle T3 Code for you (for example, "give T3 Code a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo. It can also arrange thread rows in the sidebar and the mobile thread list (for example, "put the branch on the top line and hide the project name"). Each device applies the layout once; your own later edits in **Settings → Appearance** (mobile: **Settings → Thread rows**) win.
+Ask a Full access agent to publish an environment theme or arrange sidebar rows. Change rows afterward under **Appearance** or **Thread rows** on mobile.
 
 ## Environment themes
 

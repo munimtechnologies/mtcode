@@ -19,7 +19,7 @@ import {
 import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
 import { resolveEditorCommand } from "@t3tools/shared/editor";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { isCommandAvailable, resolveSpawnCommand } from "@t3tools/shared/shell";
+import { isCommandAvailable, resolveSpawnCommand, withPathScanIndex } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
@@ -574,7 +574,7 @@ const resolveAvailableEditors = Effect.fn("externalLauncher.resolveAvailableEdit
   const platform = yield* HostProcess.Platform;
   const env = yield* readEditorEnv();
   const macEnv = platform === "darwin" ? yield* readMacAppLookupEnv : {};
-  return yield* buildAvailableEditors(platform, env, macEnv);
+  return yield* withPathScanIndex(buildAvailableEditors(platform, env, macEnv), env);
 });
 
 const resolveFileManagerRevealKind = Effect.fn("externalLauncher.resolveFileManagerRevealKind")(

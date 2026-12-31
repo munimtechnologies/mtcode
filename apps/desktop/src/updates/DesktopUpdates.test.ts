@@ -1099,6 +1099,10 @@ describe("DesktopUpdates", () => {
             "Desktop update download action failed unexpectedly.",
           );
 
+          harness.emit("download-progress", { percent: 45 });
+          yield* flushCallbacks;
+          assert.deepEqual(yield* updates.getState, interruptedState);
+
           const retry = yield* updates.download;
           assert.isTrue(retry.accepted);
           assert.isTrue(retry.completed);
