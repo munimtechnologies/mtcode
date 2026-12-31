@@ -71,13 +71,6 @@ if [[ "${MTCODE_LINUX_IN_CONTAINER:-}" != "1" && "${MTCODE_LINUX_BUILD_CONTAINER
     echo "docker is required to build in ubuntu:24.04 (MTCODE_LINUX_BUILD_CONTAINER=0 builds on the host)" >&2
     exit 1
   }
-  # WSL's uplink can have a smaller MTU (1280) than Docker's default bridge (1500), and then large
-  # git and npm downloads hang or reset. Build on a network that matches the uplink.
-  uplink="$(ip -o route show default | awk 'NR == 1 { for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }')"
-  mtu="$(cat "/sys/class/net/$uplink/mtu" 2>/dev/null || echo 1500)"
-  network="$CONTAINER_NAME-mtu$mtu"
-  docker network inspect "$network" >/dev/null 2>&1 ||
-    docker network create --opt "com.docker.network.driver.mtu=$mtu" "$network" >/dev/null
   log "building image $CONTAINER_IMAGE (ubuntu:24.04 + toolchain)"
   # The context holds only the setup script: SCRIPT_DIR is the Windows user's
   # whole dev folder when the publish script starts this.
@@ -88,7 +81,7 @@ FROM ubuntu:24.04
 COPY personal-linux-build-host-setup.sh /opt/mtcode/personal-linux-build-host-setup.sh
 RUN bash /opt/mtcode/personal-linux-build-host-setup.sh
 DOCKERFILE
-  docker build --network "$network" -t "$CONTAINER_IMAGE" "$context"
+  docker build --network host -t "$CONTAINER_IMAGE" "$context"
   rm -rf "$context"
   # A build orphaned by a dropped ssh session would race this one on the volume.
   docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
@@ -101,7 +94,8 @@ DOCKERFILE
     args+=(--out /out)
   fi
   log "running the build in container $CONTAINER_NAME"
-  exec docker run --rm --init --name "$CONTAINER_NAME" --network "$network" \
+  # Host network: git's large requests stall through Docker's bridge under WSL.
+  exec docker run --rm --init --name "$CONTAINER_NAME" --network host \
     -e MTCODE_LINUX_IN_CONTAINER=1 \
     -e MTCODE_LINUX_REPO_URL="$REPO_URL" \
     -e MTCODE_LINUX_WORKDIR=/root/dev/mtcode-linux \
