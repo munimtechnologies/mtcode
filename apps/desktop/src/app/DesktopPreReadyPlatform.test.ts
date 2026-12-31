@@ -348,10 +348,7 @@ describe("DesktopPreReadyPlatform", () => {
       throw new Error("read-only filesystem");
     });
 
-    return DesktopPreReadyPlatform.make.pipe(
-      Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.asVoid,
-    );
+    return Effect.scoped(Layer.build(layerPrimaryLinuxStartup({}))).pipe(Effect.asVoid);
   });
 
   it.effect("still prepares the portal entry when the bundled icon cannot be read", () => {
@@ -361,14 +358,14 @@ describe("DesktopPreReadyPlatform", () => {
       return "{}";
     });
     return Effect.gen(function* () {
-      yield* DesktopPreReadyPlatform.make;
+      yield* Layer.build(layerPrimaryLinuxStartup({}));
       const contents = writeFileSyncMock.mock.calls.find(([path]) =>
         String(path).endsWith(".desktop"),
       )?.[1];
       assert.include(contents, "MimeType=x-scheme-handler/t3code;");
       assert.include(contents, "Icon=");
       assert.equal(setDesktopNameMock.mock.calls.length, 1);
-    }).pipe(Effect.provideService(HostProcess.Platform, "linux"));
+    }).pipe(Effect.scoped);
   });
 
   it.effect("keeps the .deb entry on the link a running instance registered", () => {
