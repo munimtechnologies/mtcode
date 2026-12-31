@@ -66,6 +66,7 @@ vi.mock("../../state/session", () => ({
 vi.mock("../../state/presentation", () => ({
   useEnvironmentConnection: mocks.presentation,
 }));
+vi.mock("../../state/server", () => ({ serverEnvironment: {} }));
 vi.mock("../../state/orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("../../state/threads", () => ({ olderSettledThreads: {}, threadFamilies: {} }));
 vi.mock("../../state/pull-requests", () => ({ composerPullRequests: {} }));

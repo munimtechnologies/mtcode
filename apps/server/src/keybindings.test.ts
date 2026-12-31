@@ -135,9 +135,14 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           (binding) => [binding.command, binding.key] as const,
         ),
       );
+      const keysFor = (command: string) =>
+        SharedKeybindings.DEFAULT_KEYBINDINGS.flatMap((binding) =>
+          binding.command === command ? [binding.key] : [],
+        );
 
-      assert.equal(defaultsByCommand.get("thread.previous"), "mod+shift+[");
-      assert.equal(defaultsByCommand.get("thread.next"), "mod+shift+]");
+      // The desktop app adds the browser's own tab keys.
+      assert.deepEqual(keysFor("thread.previous"), ["mod+shift+[", "ctrl+shift+tab"]);
+      assert.deepEqual(keysFor("thread.next"), ["mod+shift+]", "ctrl+tab"]);
       assert.equal(defaultsByCommand.get("thread.copyReference"), "mod+shift+c");
       assert.equal(defaultsByCommand.get("thread.settle"), "mod+shift+s");
       assert.equal(defaultsByCommand.get("thread.pin"), "mod+shift+p");
@@ -149,7 +154,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.equal(defaultsByCommand.get("projectSearch.toggle"), "mod+shift+f");
       assert.equal(defaultsByCommand.get("sidebar.toggle"), "mod+b");
       assert.equal(defaultsByCommand.get("rightPanel.toggle"), "mod+alt+b");
-      assert.isFalse(defaultsByCommand.has("rightPanel.toggleMaximized"));
+      assert.equal(defaultsByCommand.get("rightPanel.toggleMaximized"), "mod+alt+e");
       assert.equal(defaultsByCommand.get("rightPanel.close"), "mod+w");
       assert.equal(defaultsByCommand.get("terminal.splitVertical"), "mod+shift+d");
       assert.equal(defaultsByCommand.get("modelPicker.jump.1"), "mod+1");

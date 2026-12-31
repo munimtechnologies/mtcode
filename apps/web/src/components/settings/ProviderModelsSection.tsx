@@ -209,6 +209,29 @@ function SortableModelRow(props: {
   );
 }
 
+// Takes the handle's parts as separate props: the compiler reads an object whose member goes to
+// `ref` as a ref itself, and would skip the whole row.
+function ModelDragGrip({
+  attributes,
+  listeners,
+  setActivatorNodeRef,
+  label,
+}: ModelDragHandle & { readonly label: string }) {
+  return (
+    <Button
+      ref={setActivatorNodeRef}
+      size="icon-xs"
+      variant="ghost-muted"
+      {...attributes}
+      {...listeners}
+      aria-label={label}
+      className="cursor-grab touch-none active:cursor-grabbing"
+    >
+      <GripVerticalIcon />
+    </Button>
+  );
+}
+
 // Group labels and empty-segment slots take part in the sortable flow so
 // rows can shift around them; they cannot be picked up.
 function SortableMarker(props: {
@@ -957,17 +980,12 @@ const ProviderModelRow = memo(function ProviderModelRow({
         </span>
       ) : dragHandle ? (
         <span className={cn("flex shrink-0", REVEALED_ON_ROW)}>
-          <Button
-            ref={dragHandle.setActivatorNodeRef}
-            size="icon-xs"
-            variant="ghost-muted"
-            {...dragHandle.attributes}
-            {...dragHandle.listeners}
-            aria-label={gt`Drag to reorder ${{ name: model.name }}`}
-            className="cursor-grab touch-none active:cursor-grabbing"
-          >
-            <GripVerticalIcon />
-          </Button>
+          <ModelDragGrip
+            attributes={dragHandle.attributes}
+            listeners={dragHandle.listeners}
+            setActivatorNodeRef={dragHandle.setActivatorNodeRef}
+            label={gt`Drag to reorder ${{ name: model.name }}`}
+          />
         </span>
       ) : null}
       {model.isCustom && canManageCustomModels ? (

@@ -173,10 +173,9 @@ export function SshPasswordRequestDialog({
       } else {
         setResponseError(getPromptErrorMessage(error, purpose, m));
       }
-    } finally {
-      isRespondingRef.current = false;
-      setIsResponding(false);
     }
+    isRespondingRef.current = false;
+    setIsResponding(false);
   };
 
   const cancelPrompt = () => {

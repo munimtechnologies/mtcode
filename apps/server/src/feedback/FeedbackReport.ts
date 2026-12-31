@@ -167,6 +167,7 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 project add",
   "t3 project remove",
   "t3 project rename",
+  "t3 project relink",
   "t3 thread",
   "t3 thread list",
   "t3 thread start",

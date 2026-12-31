@@ -35,10 +35,9 @@ export function ExternalTerminalSetting() {
           ? cause.message
           : "Could not prepare the terminal. Select it again to retry.",
       );
-    } finally {
-      pendingRef.current = false;
-      setPending(false);
     }
+    pendingRef.current = false;
+    setPending(false);
   };
   return (
     <SettingsSection id="terminal" title="Terminal">

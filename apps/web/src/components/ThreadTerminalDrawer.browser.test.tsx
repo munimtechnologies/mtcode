@@ -595,7 +595,13 @@ it("hands a focused right-panel terminal's keys to the app only for commands tha
 it("refocuses and selects the find query when the find shortcut is pressed inside the find bar", async () => {
   const { other: threadRef } = setup();
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-  await using _screen = await render(<Drawer threadRef={threadRef} onCloseTerminal={() => {}} />);
+  await using _screen = await render(
+    <Drawer
+      threadRef={threadRef}
+      onCloseTerminal={() => {}}
+      keybindings={compileResolvedKeybindingsConfig(DEFAULT_KEYBINDINGS)}
+    />,
+  );
   await act(async () => {
     fixture.pendingSurfaces.shift()?.();
   });

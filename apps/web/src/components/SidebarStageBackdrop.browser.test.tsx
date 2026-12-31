@@ -32,12 +32,15 @@ it.each([
       expect(document.querySelectorAll(`#${CSS.escape(id)}`)).toHaveLength(1);
     }
     expect(ids(second).filter((id) => ids(first).includes(id))).toEqual([]);
-    for (const reference of second!.querySelectorAll("[fill^='url(#'], [filter^='url(#']")) {
-      const target = (reference.getAttribute("fill") ?? reference.getAttribute("filter"))!.slice(
-        5,
-        -1,
-      );
-      expect(second!.querySelector(`#${CSS.escape(target)}`)).not.toBeNull();
+    // An element can take a url() filter and a plain fill colour, so read each attribute alone.
+    const targets = ["fill", "filter"].flatMap((attribute) =>
+      [...second!.querySelectorAll(`[${attribute}^='url(#']`)].map((element) =>
+        element.getAttribute(attribute)!.slice(5, -1),
+      ),
+    );
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets) {
+      expect(second!.querySelector(`#${CSS.escape(target)}`), target).not.toBeNull();
     }
   },
 );

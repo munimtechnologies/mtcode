@@ -250,33 +250,30 @@ export function StatusPage() {
   const refresh = useCallback(async () => {
     if (!primaryEnvironmentId || isRefreshing) return;
     setIsRefreshing(true);
-    try {
-      const result = await refreshProviders({
+    const result = await refreshProviders({
+      environmentId: primaryEnvironmentId,
+      input: {},
+    });
+    setIsRefreshing(false);
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
+      console.warn("Failed to refresh status providers", {
+        operation: "refresh-status-providers",
         environmentId: primaryEnvironmentId,
-        input: {},
+        ...safeErrorLogAttributes(error),
       });
-      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        console.warn("Failed to refresh status providers", {
-          operation: "refresh-status-providers",
-          environmentId: primaryEnvironmentId,
-          ...safeErrorLogAttributes(error),
-        });
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: "Could not refresh provider status",
-            description:
-              error instanceof Error
-                ? error.message
-                : "The provider refresh command could not be completed.",
-          }),
-        );
-      }
-    } finally {
-      setIsRefreshing(false);
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: "Could not refresh provider status",
+          description:
+            error instanceof Error
+              ? error.message
+              : "The provider refresh command could not be completed.",
+        }),
+      );
     }
-  }, [isRefreshing, primaryEnvironmentId, refreshProviders, statusProviders]);
+  }, [isRefreshing, primaryEnvironmentId, refreshProviders]);
 
   return (
     <SidebarInset className="isolate h-dvh min-h-0 overflow-hidden overscroll-y-none bg-background text-foreground">

@@ -1554,9 +1554,9 @@ function InlineUserMessageEditor({
             event.preventDefault();
             edit.onCancel();
           }
-          if (isCommentSubmitShortcut(event, draft, disabled)) {
+          if (isCommentSubmitShortcut(event)) {
             event.preventDefault();
-            save();
+            if (!event.repeat && !disabled && draft.trim().length > 0) save();
           }
         }}
       />

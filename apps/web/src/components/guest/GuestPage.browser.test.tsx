@@ -213,14 +213,14 @@ describe("GuestPage", () => {
     await using screen = await render(<GuestPage />, { container });
 
     await expect.element(screen.getByText("All checks pass.")).toBeVisible();
-    // Screen readers name who wrote each message: the owner, the agent, then T3 Code itself.
+    // Screen readers name who wrote each message: the owner, the agent, then MT Code itself.
     await expect.element(screen.getByText("Continue where you left off.")).toBeInTheDocument();
     expect(
       screen
         .getByRole("heading", { level: 3 })
         .elements()
         .map((heading) => heading.textContent),
-    ).toEqual(["Owner", "T3 Code", "T3 Code"]);
+    ).toEqual(["Owner", "MT Code", "MT Code"]);
     // A finished turn folds its work, as it does for the owner; the command is inside.
     await userEvent.click(screen.getByRole("button", { name: /Worked for/ }));
     await expect.element(screen.getByText("vp run check:changed")).toBeVisible();

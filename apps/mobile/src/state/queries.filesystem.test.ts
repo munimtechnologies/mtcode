@@ -42,6 +42,7 @@ vi.mock("./projects", () => ({
     },
   },
 }));
+vi.mock("./server", () => ({ serverEnvironment: {} }));
 vi.mock("./atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("./orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("./threads", () => ({}));
