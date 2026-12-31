@@ -15,7 +15,7 @@ async function bootThenFailLazyChunk(sessionStorage: Map<string, string>) {
       setItem: (key: string, value: string) => sessionStorage.set(key, value),
       removeItem: (key: string) => sessionStorage.delete(key),
     },
-    location: { reload },
+    location: { reload, href: "http://localhost/" },
   });
   vi.stubGlobal("window", page);
   vi.stubGlobal("document", { getElementById: () => ({}) });

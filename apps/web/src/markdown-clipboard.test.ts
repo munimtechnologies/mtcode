@@ -215,6 +215,7 @@ describe("serializeRenderedMarkdownFragment", () => {
       nodeType: ELEMENT_NODE,
       childNodes: [],
       parentNode: null,
+      hasAttribute: () => false,
       closest: (selector: string) => (selector === "[data-markdown-math]" ? math : null),
     };
     const selection = {

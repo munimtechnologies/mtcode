@@ -43,7 +43,7 @@ describe("resolveThreadSyncPhase", () => {
         status: "synchronizing",
         hasError: true,
       }),
-    ).toBe("loading");
+    ).toBe("failed");
     expect(
       resolveThreadSyncPhase({
         detailExists: true,
