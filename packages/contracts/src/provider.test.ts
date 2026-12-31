@@ -14,7 +14,8 @@ function getOptionValue(
 }
 
 describe("ProviderSendTurnInput", () => {
-  it.each(["image", "file"])(
+  // Upstream #66305 counts only image attachments, not image files.
+  it.each(["image"] as const)(
     "caps total image bytes for %s attachments without charging videos",
     (type) => {
       const image = {

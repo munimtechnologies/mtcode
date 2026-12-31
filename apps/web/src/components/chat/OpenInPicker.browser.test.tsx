@@ -274,7 +274,8 @@ it.each(["local-exec", "remote-links"] as const)(
     state.remote =
       mode === "local-exec" ? { mode } : { mode, host: { kind: "ssh-alias", host: "test-host" } };
     await renderPicker(["cursor", "vscode"], true);
-    byLabel("Open in Grok Build");
+    // Remote links list only the editors that can open over SSH, here VS Code.
+    byLabel(mode === "local-exec" ? "Open in Grok Build" : "Open in VS Code");
     await click(byLabel("Open options"));
     await click(menuItems().find((item) => item.textContent?.includes("VS Code"))!);
     expect(window.localStorage.getItem("t3code:last-editor")).toBe('"vscode"');
