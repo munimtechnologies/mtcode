@@ -899,7 +899,7 @@ describe("current chat search shortcut", () => {
         resolveShortcutCommand(event({ key: "f", ...modifiers }), DEFAULT_RESOLVED_KEYBINDINGS, {
           platform,
         }),
-        "thread.search",
+        "chat.find",
       );
       // A focused terminal or preview takes the shortcut for its own find bar.
       assert.equal(
